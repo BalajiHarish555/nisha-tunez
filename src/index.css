@@ -58,6 +58,16 @@
 [data-accent] .ring-primary\/80 {
   --tw-ring-color: color-mix(in srgb, var(--accent) 80%, transparent);
 }
+[data-accent] .bg-primary\/25 {
+  background-color: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+[data-accent] .bg-primary\/90 {
+  background-color: color-mix(in srgb, var(--accent) 90%, transparent);
+  color: var(--accent-ink);
+}
+[data-accent] .border-primary\/40 {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
 
 /* Legacy hardcoded green actives (shuffle / repeat / status pills) */
 [data-accent] .text-\[\#1db954\] {

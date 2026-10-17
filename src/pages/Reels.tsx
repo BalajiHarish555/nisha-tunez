@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
-import { Ban, Heart, ListPlus, Pause, Play, RefreshCw, WifiOff } from 'lucide-react';
+import { Ban, Check, Heart, ListPlus, Pause, Play, RefreshCw, WifiOff } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useSettingsStore, MUSIC_LANGUAGES } from '../hooks/useSettingsStore';
 import { usePlayerStore } from '../hooks/usePlayerStore';
@@ -61,6 +61,7 @@ const ReelCard = React.memo(function ReelCard({
 }: ReelCardProps) {
   const t = useT();
   const liked = useLibraryStore((s) => s.likedIds.includes(item.id));
+  const queued = usePlayerStore((s) => s.queue.some((q) => q.id === item.id));
   const currentId = usePlayerStore((s) => s.currentSong?.id);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const meta = availabilityMeta(item.availability);
@@ -76,26 +77,78 @@ const ReelCard = React.memo(function ReelCard({
       {/* Dark stage — deliberately no blurred copy of the cover (the
           artwork itself must read as crisp, not hazy). */}
       <div className="absolute inset-0 bg-black" />
-      {/* Full artwork, sharp and uncropped: sized to clear the header/rail
-          while filling most of the viewport height on wide screens — an
-          immersive feed, not a small box floating in dark canvas. */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pt-14 pb-44">
-        <ArtworkImage
-          src={item.albumArt}
-          alt={item.title}
-          fit="contain"
-          retryable
-          retryLabel={t('reels_retry')}
-          srcSetWidths={[200, 400, 800, 1200]}
-          sizes="(max-width: 640px) 94vw, 78vh"
-          className="w-[min(94vw,78dvh,calc(100dvh_-_232px))] aspect-square max-w-full max-h-full rounded-2xl border border-white/10 shadow-2xl"
-          iconSize="w-16 h-16"
-        />
-      </div>
+      {/* Bottom fade sits UNDER the card so the artwork stays crisp; it only
+          lifts the rail/edge chrome off the black stage. */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/40" />
+      {/* Card + caption: the card centers in the content area (header clears
+          on top, mini-player/nav below) and the track meta rides INSIDE it
+          as a floating glass overlay — short-form reel style. */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pt-20 pb-10">
+        <div className="relative w-[min(94vw,78dvh,calc(100dvh_-_120px))] aspect-square max-w-full max-h-full">
+          <ArtworkImage
+            src={item.albumArt}
+            alt={item.title}
+            fit="contain"
+            retryable
+            retryLabel={t('reels_retry')}
+            srcSetWidths={[200, 400, 800, 1200]}
+            sizes="(max-width: 640px) 94vw, 78vh"
+            className="w-full h-full rounded-2xl border border-white/10 shadow-2xl"
+            iconSize="w-16 h-16"
+          />
+          {/* Glassmorphism caption pinned inside the card bottom. The right
+              inset keeps it clear of the action rail on narrow screens. */}
+          <div className="absolute left-2 right-16 bottom-2 rounded-xl bg-black/55 backdrop-blur-md border border-white/10 px-3 py-2.5 shadow-lg shadow-black/40 space-y-1.5">
+            {(item.reasons.length > 0 || item.discovery) && (
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="note"
+                aria-label={t('reels_why_this_song')}
+                title={t('reels_why_this_song')}
+              >
+                {showDiscoveryBadge && item.discovery && (
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/50">
+                    {t('reels_discovery_badge')}
+                  </span>
+                )}
+                {item.reasons.map((r) => (
+                  <span
+                    key={r}
+                    className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/25 text-primary border border-primary/40"
+                  >
+                    {r}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg md:text-xl font-bold leading-tight truncate">
+                  {item.title}
+                </h2>
+                <p className="text-sm text-zinc-300 truncate">{item.artist}</p>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-mono shrink-0">
+                {item.duration ? <span>{fmtDur(item.duration)}</span> : null}
+                {!meta.canPlay && (
+                  <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 font-sans font-semibold text-zinc-300">
+                    {t(meta.badgeKey as 'reels_badge_unavailable')}
+                  </span>
+                )}
+              </div>
+            </div>
+            {item.source && (
+              <p className="text-[10px] uppercase tracking-widest text-zinc-500 truncate">
+                {item.source}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* Action rail — hover on desktop shows a quick label tooltip; touch
-          keeps the aria-labels. */}
+          keeps the aria-labels. Hover lights the accent; toggled states
+          (liked / queued) stay lit with an accent glow. */}
       <div className="absolute right-3 bottom-40 z-10 flex flex-col items-center gap-5">
         <button
           onClick={() => onLike(item)}
@@ -105,8 +158,8 @@ const ReelCard = React.memo(function ReelCard({
           className={cn(
             'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95',
             liked
-              ? 'bg-primary/90 border-primary text-black'
-              : 'bg-black/45 border-white/20 text-white hover:bg-black/65',
+              ? 'bg-primary/90 border-primary text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent)_55%,transparent)]'
+              : 'bg-black/45 border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]',
           )}
         >
           <Heart className={cn('w-6 h-6', liked && 'fill-current')} />
@@ -118,7 +171,7 @@ const ReelCard = React.memo(function ReelCard({
           onClick={() => onHide(item)}
           aria-label={t('reels_not_interested')}
           title={t('reels_not_interested')}
-          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:scale-110 transition-all active:scale-95"
+          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)] hover:scale-110 transition-all active:scale-95"
         >
           <Ban className="w-6 h-6" />
           <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
@@ -127,13 +180,19 @@ const ReelCard = React.memo(function ReelCard({
         </button>
         <button
           onClick={() => onQueue(item)}
-          aria-label={t('reels_add_queue')}
-          title={t('reels_add_queue')}
-          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:scale-110 transition-all active:scale-95"
+          aria-label={t(queued ? 'reels_in_queue' : 'reels_add_queue')}
+          aria-pressed={queued}
+          title={t(queued ? 'reels_in_queue' : 'reels_add_queue')}
+          className={cn(
+            'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95',
+            queued
+              ? 'bg-primary/90 border-primary text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent)_55%,transparent)]'
+              : 'bg-black/45 border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]',
+          )}
         >
-          <ListPlus className="w-6 h-6" />
+          {queued ? <Check className="w-6 h-6" /> : <ListPlus className="w-6 h-6" />}
           <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
-            {t('reels_add_queue')}
+            {t(queued ? 'reels_in_queue' : 'reels_add_queue')}
           </span>
         </button>
       </div>
@@ -161,54 +220,6 @@ const ReelCard = React.memo(function ReelCard({
           <div className="pointer-events-auto px-4 py-2 rounded-full bg-black/65 border border-white/25 text-sm font-semibold text-zinc-300 backdrop-blur-md">
             {t('reels_badge_unavailable')}
           </div>
-        )}
-      </div>
-
-      {/* Meta — sits on a soft dark glass scrim so title/artist/badges stay
-          readable over busy cinematic backdrops (Rajinikanth frames etc.) */}
-      <div className="absolute left-4 right-24 bottom-6 z-10 space-y-2 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 p-3 shadow-lg shadow-black/40">
-        {(item.reasons.length > 0 || item.discovery) && (
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="note"
-            aria-label={t('reels_why_this_song')}
-            title={t('reels_why_this_song')}
-          >
-            {showDiscoveryBadge && item.discovery && (
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/50">
-                {t('reels_discovery_badge')}
-              </span>
-            )}
-            {item.reasons.map((r) => (
-              <span
-                key={r}
-                className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/25 text-primary border border-primary/40"
-              >
-                {r}
-              </span>
-            ))}
-          </div>
-        )}
-        <div className="flex items-end gap-3 flex-wrap">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl md:text-2xl font-bold leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] truncate">
-              {item.title}
-            </h2>
-            <p className="text-sm text-zinc-300 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate">
-              {item.artist}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-mono">
-            {item.duration ? <span>{fmtDur(item.duration)}</span> : null}
-            {!meta.canPlay && (
-              <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 font-sans font-semibold text-zinc-300">
-                {t(meta.badgeKey as 'reels_badge_unavailable')}
-              </span>
-            )}
-          </div>
-        </div>
-        {item.source && (
-          <p className="text-[10px] uppercase tracking-widest text-zinc-500">{item.source}</p>
         )}
       </div>
     </div>
