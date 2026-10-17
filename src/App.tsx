@@ -8,6 +8,7 @@ import { useLibraryStore } from "./hooks/useLibraryStore";
 import { useAuthStore } from "./hooks/useAuthStore";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { useNavStore } from "./hooks/useNavStore";
+import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { searchYouTubeTracks, getTrendingTracks, API_BASE_URL } from "./utils/api";
 import { toast } from "./hooks/useToastStore";
 import { formatArtist } from "./utils/format";
@@ -204,6 +205,7 @@ export default function App() {
   const activePage = useNavStore((s) => s.page);
   const setPage = useNavStore((s) => s.go);
   const [isPlayerExpanded, setIsPlayerExpanded] = useState(false);
+  useKeyboardShortcuts(); // Space / arrow media keys — see hook for guards
   const accent = useSettingsStore((s) => s.accent);
   const glow = useSettingsStore((s) => s.glow);
   const lyricSize = useSettingsStore((s) => s.lyricSize);
@@ -350,3 +352,4 @@ export default function App() {
     </div>
   );
 }
+

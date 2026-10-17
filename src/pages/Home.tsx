@@ -293,8 +293,10 @@ export const Home = () => {
               aria-pressed={selectedMood === mood.id}
               aria-label={mood.label}
               className={cn(
-                "mood-card relative h-24 md:h-32 rounded-2xl overflow-hidden cursor-pointer transition-all duration-500 group border border-border shadow-md focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                selectedMood === mood.id ? "ring-2 ring-primary scale-95" : "hover:scale-[1.02]"
+                "mood-card relative h-24 md:h-32 rounded-2xl overflow-hidden cursor-pointer transition-all duration-500 group border shadow-md focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
+                selectedMood === mood.id
+                  ? "border-primary ring-2 ring-primary scale-105 shadow-xl shadow-primary/25 brightness-110"
+                  : "border-border hover:scale-[1.02]"
               )}
             >
               <ArtworkImage
@@ -468,6 +470,8 @@ export const Home = () => {
           key={moment.id}
           src={moment.image}
           alt={t(moment.titleKey)}
+          srcSetWidths={[600, 1200, 1600]}
+          sizes="(max-width: 768px) 100vw, 1200px"
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
         />
         <div className="absolute inset-0" style={{ background: moment.gradient }} />

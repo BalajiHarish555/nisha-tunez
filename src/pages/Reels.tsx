@@ -83,40 +83,55 @@ const ReelCard = React.memo(function ReelCard({
           src={item.albumArt}
           alt={item.title}
           fit="contain"
+          srcSetWidths={[200, 400, 800]}
+          sizes="(max-width: 640px) 94vw, 500px"
           className="w-[min(94vw,58dvh)] aspect-square max-w-full max-h-full rounded-2xl border border-white/10 shadow-2xl"
           iconSize="w-16 h-16"
         />
       </div>
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/40" />
 
-      {/* Action rail */}
+      {/* Action rail — hover on desktop shows a quick label tooltip; touch
+          keeps the aria-labels. */}
       <div className="absolute right-3 bottom-40 z-10 flex flex-col items-center gap-5">
         <button
           onClick={() => onLike(item)}
           aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
           aria-pressed={liked}
+          title={t(liked ? 'reels_unlike' : 'reels_like')}
           className={cn(
-            'w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all active:scale-95',
+            'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all active:scale-95',
             liked
               ? 'bg-primary/90 border-primary text-black'
               : 'bg-black/45 border-white/20 text-white hover:bg-black/65',
           )}
         >
           <Heart className={cn('w-6 h-6', liked && 'fill-current')} />
+          <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+            {t(liked ? 'reels_unlike' : 'reels_like')}
+          </span>
         </button>
         <button
           onClick={() => onHide(item)}
           aria-label={t('reels_not_interested')}
-          className="w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
+          title={t('reels_not_interested')}
+          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
         >
           <Ban className="w-6 h-6" />
+          <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+            {t('reels_not_interested')}
+          </span>
         </button>
         <button
           onClick={() => onQueue(item)}
           aria-label={t('reels_add_queue')}
-          className="w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
+          title={t('reels_add_queue')}
+          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
         >
           <ListPlus className="w-6 h-6" />
+          <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+            {t('reels_add_queue')}
+          </span>
         </button>
       </div>
 
@@ -587,7 +602,7 @@ export function ReelsPage() {
             className={cn(
               'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
               mood === null
-                ? 'bg-white text-black border-white'
+                ? 'bg-primary text-black border-primary shadow-lg shadow-primary/20 scale-[1.03]'
                 : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
             )}
           >
@@ -601,7 +616,7 @@ export function ReelsPage() {
               className={cn(
                 'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
                 mood === m.id
-                  ? 'bg-white text-black border-white'
+                  ? 'bg-primary text-black border-primary shadow-lg shadow-primary/20 scale-[1.03]'
                   : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
               )}
             >
@@ -635,12 +650,27 @@ export function ReelsPage() {
       {/* Feed scroller */}
       <div
         ref={scrollerRef}
+        aria-busy={loading}
         className="h-full w-full overflow-y-auto overscroll-contain snap-y snap-mandatory"
       >
+        {/* Mood switch / refresh: keep the old cards in place (no layout
+            jump) and veil them with a shimmer instead of an abrupt swap. */}
+        {loading && !showSkeleton && items.length > 0 && (
+          <div
+            className="absolute inset-0 z-10 flex items-center justify-center bg-black/30 pointer-events-none"
+            aria-hidden="true"
+          >
+            <div className="w-14 h-14 rounded-2xl shimmer border border-white/10 shadow-2xl" />
+          </div>
+        )}
         {showSkeleton && (
-          <div className="h-full flex flex-col items-center justify-center gap-3 text-zinc-400">
-            <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-primary" />
-            <p className="text-sm">{t('reels_loading')}</p>
+          <div className="h-full flex flex-col items-center justify-center gap-5 px-8" aria-hidden="true">
+            <div className="w-[min(78vw,46dvh)] aspect-square rounded-2xl shimmer border border-white/5" />
+            <div className="space-y-2.5 w-full max-w-[320px]">
+              <div className="h-3 w-24 rounded-full shimmer" />
+              <div className="h-4 w-48 rounded-full shimmer" />
+              <div className="h-3 w-32 rounded-full shimmer" />
+            </div>
           </div>
         )}
 
@@ -665,7 +695,7 @@ export function ReelsPage() {
           <section
             key={item.feedId}
             data-reel-index={i}
-            className="relative w-full snap-start"
+            className="relative w-full snap-start reel-enter"
             style={{ height: viewH ? `${viewH}px` : '100dvh' }}
             aria-label={`${item.title} — ${item.artist}`}
           >

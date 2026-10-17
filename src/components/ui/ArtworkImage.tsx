@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Music } from 'lucide-react';
 
 interface ArtworkImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
@@ -8,7 +8,16 @@ interface ArtworkImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   iconSize?: string;
   /** 'cover' fills (crops); 'contain' shows the whole artwork (letterboxed). */
   fit?: 'cover' | 'contain';
+  /** Opt-in responsive sources: widths (px) served as WebP via the backend
+   *  /tracks/artwork proxy. Pair with the native `sizes` prop. */
+  srcSetWidths?: number[];
 }
+
+const isRemote = (src?: string): boolean => !!src && /^https?:\/\//i.test(src);
+
+/** Backend-optimized variant: resized + re-encoded to WebP, LRU-cached. */
+const proxyUrl = (src: string, w?: number) =>
+  `/api/v1/tracks/artwork?url=${encodeURIComponent(src)}${w ? `&w=${w}` : ''}`;
 
 export const ArtworkImage: React.FC<ArtworkImageProps> = ({
   src,
@@ -16,57 +25,35 @@ export const ArtworkImage: React.FC<ArtworkImageProps> = ({
   className = 'w-12 h-12 rounded-xl object-cover shadow',
   iconSize = 'w-6 h-6',
   fit = 'cover',
+  srcSetWidths,
   ...props
 }) => {
-  const [error, setError] = useState(false);
-  const [proxied, setProxied] = useState(false);
-  const retries = useRef(0);
-  const probeRef = useRef<HTMLImageElement | null>(null);
+  // Load chain: optimized proxy → direct CDN → placeholder tile. A failure at
+  // any rung advances instead of latching (the server being down must not
+  // blank every cover in the app).
+  const [stage, setStage] = useState<'optimized' | 'direct' | 'error'>(
+    isRemote(src) ? 'optimized' : 'direct',
+  );
 
-  const dropProbe = () => {
-    const probe = probeRef.current;
-    if (probe) {
-      probe.onload = null;
-      probe.onerror = null;
-      probeRef.current = null;
-    }
-  };
-
-  // A failed load used to latch permanently: the player reuses this same
-  // instance across tracks, so one broken image hid every later cover too.
   useEffect(() => {
-    retries.current = 0;
-    setProxied(false);
-    setError(false);
-    dropProbe();
-    return dropProbe;
+    setStage(isRemote(src) ? 'optimized' : 'direct');
   }, [src]);
 
-  const proxiedSrc =
-    proxied && src ? `/api/v1/tracks/artwork?url=${encodeURIComponent(src)}` : src;
+  const remote = isRemote(src);
+  const primaryWidth = srcSetWidths && srcSetWidths.length > 0 ? srcSetWidths[Math.min(1, srcSetWidths.length - 1)] : 400;
+  const optimized = src ? proxyUrl(src, primaryWidth) : '';
+  const shown =
+    stage === 'error' ? '' : stage === 'optimized' && remote && src ? optimized : src || '';
+  const srcSet =
+    stage === 'optimized' && remote && src && srcSetWidths && srcSetWidths.length > 1
+      ? srcSetWidths.map((w) => `${proxyUrl(src, w)} ${w}w`).join(', ')
+      : undefined;
 
-  // Stages: direct CDN load → same-origin proxy retry (dodges hotlink
-  // guards, adblockers, flaky edges) → placeholder tile.
   const handleError = () => {
-    if (!proxied && src && /^https?:\/\//i.test(src)) {
-      setProxied(true);
-      retries.current = 0;
-      return;
-    }
-    if (retries.current < 1 && proxiedSrc) {
-      retries.current += 1;
-      dropProbe();
-      const img = new Image();
-      probeRef.current = img;
-      img.onload = () => setError(false);
-      img.onerror = () => setError(true);
-      img.src = proxiedSrc;
-    } else {
-      setError(true);
-    }
+    setStage((s) => (s === 'optimized' ? 'direct' : 'error'));
   };
 
-  if (!proxiedSrc || error) {
+  if (!shown || stage === 'error') {
     return (
       <div className={`${className} bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center border border-zinc-700/50 flex-shrink-0 shadow-lg`}>
         <Music className={`${iconSize} text-white/70`} />
@@ -76,10 +63,12 @@ export const ArtworkImage: React.FC<ArtworkImageProps> = ({
 
   return (
     <img
-      src={proxiedSrc}
+      src={shown}
+      srcSet={srcSet}
       alt={alt}
       onError={handleError}
       loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       className={`${className} ${fit === 'contain' ? 'object-contain' : 'object-cover'} flex-shrink-0 shadow-md`}
       {...props}

@@ -779,3 +779,32 @@ svg.animate-spin {
   background: rgba(255, 255, 255, 0.2);
   border-radius: 3px;
 }
+
+/* Reels loading shimmer (first-load skeleton + mood/refresh veil) */
+@keyframes shimmer-slide {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.shimmer {
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.04) 30%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.04) 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-slide 1.4s ease-in-out infinite;
+}
+
+/* Feed content transition: fresh cards settle in instead of hard-cutting */
+@keyframes reel-fade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.reel-enter {
+  animation: reel-fade 0.38s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; }
+  .reel-enter { animation: none; }
+}
