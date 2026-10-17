@@ -1,0 +1,688 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import { Ban, Heart, ListPlus, Pause, Play, RefreshCw } from 'lucide-react';
+import { useT } from '../i18n/useT';
+import { useSettingsStore, MUSIC_LANGUAGES } from '../hooks/useSettingsStore';
+import { usePlayerStore } from '../hooks/usePlayerStore';
+import { useAuthStore } from '../hooks/useAuthStore';
+import { useNavStore } from '../hooks/useNavStore';
+import { useLibraryStore } from '../hooks/useLibraryStore';
+import { toast } from '../hooks/useToastStore';
+import { ArtworkImage } from '../components/ui/ArtworkImage';
+import { getAvailableMoods, getReelFeed } from '../utils/api';
+import {
+  ReelFeedItem,
+  ReelQueuedEvent,
+  activeWindow,
+  availabilityMeta,
+  chunkEvents,
+  feedSongs,
+  nextSeed,
+  pushReelEvent,
+  reelItemToSong,
+  shouldCelebrateDiscovery,
+} from '../utils/reels';
+import { cn } from '../utils/cn';
+
+const DEFAULT_MOODS: { id: string; label: string }[] = [
+  { id: 'dreamy', label: 'Dreamy' },
+  { id: 'energy', label: 'Energy' },
+  { id: 'focus', label: 'Focus' },
+  { id: 'chill', label: 'Chill' },
+  { id: 'romantic', label: 'Romantic' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'nostalgic', label: 'Nostalgic' },
+  { id: 'peaceful', label: 'Peaceful' },
+];
+
+const fmtDur = (s?: number) => {
+  if (!s || isNaN(s)) return '';
+  const m = Math.floor(s / 60);
+  return `${m}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
+};
+
+interface ReelCardProps {
+  item: ReelFeedItem;
+  onPlay: (item: ReelFeedItem) => void;
+  onLike: (item: ReelFeedItem) => void;
+  onHide: (item: ReelFeedItem) => void;
+  onQueue: (item: ReelFeedItem) => void;
+  /** Only badge discoveries when the feed actually mixes buckets — a fresh
+   *  user's all-discovery feed would otherwise stamp every card. */
+  showDiscoveryBadge?: boolean;
+}
+
+const ReelCard = React.memo(function ReelCard({
+  item,
+  onPlay,
+  onLike,
+  onHide,
+  onQueue,
+  showDiscoveryBadge = false,
+}: ReelCardProps) {
+  const t = useT();
+  const liked = useLibraryStore((s) => s.likedIds.includes(item.id));
+  const currentId = usePlayerStore((s) => s.currentSong?.id);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const meta = availabilityMeta(item.availability);
+  const isCurrent = currentId === item.id;
+
+  const bodyClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    onPlay(item);
+  };
+
+  return (
+    <div className="absolute inset-0 cursor-pointer select-none" onClick={bodyClick}>
+      {/* Blurred backdrop fills the screen; the sharp art below stays uncropped. */}
+      <ArtworkImage
+        src={item.albumArt}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover blur-2xl scale-125 brightness-[0.45]"
+        iconSize="w-20 h-20"
+      />
+      {/* Full artwork, fitted (never cropped): square sized so it clears
+          both the viewport width and the header/action-rail height. */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pt-16 pb-44">
+        <ArtworkImage
+          src={item.albumArt}
+          alt={item.title}
+          fit="contain"
+          className="w-[min(86vw,44dvh)] aspect-square max-w-full max-h-full rounded-2xl border border-white/10 bg-black/30 shadow-2xl"
+          iconSize="w-16 h-16"
+        />
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/55" />
+
+      {/* Action rail */}
+      <div className="absolute right-3 bottom-40 z-10 flex flex-col items-center gap-5">
+        <button
+          onClick={() => onLike(item)}
+          aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
+          aria-pressed={liked}
+          className={cn(
+            'w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all active:scale-95',
+            liked
+              ? 'bg-primary/90 border-primary text-black'
+              : 'bg-black/45 border-white/20 text-white hover:bg-black/65',
+          )}
+        >
+          <Heart className={cn('w-6 h-6', liked && 'fill-current')} />
+        </button>
+        <button
+          onClick={() => onHide(item)}
+          aria-label={t('reels_not_interested')}
+          className="w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
+        >
+          <Ban className="w-6 h-6" />
+        </button>
+        <button
+          onClick={() => onQueue(item)}
+          aria-label={t('reels_add_queue')}
+          className="w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
+        >
+          <ListPlus className="w-6 h-6" />
+        </button>
+      </div>
+
+      {/* Center play/pause (only honest states — never a dead button) */}
+      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-10 flex justify-center pointer-events-none">
+        {meta.canPlay ? (
+          <button
+            onClick={() => onPlay(item)}
+            aria-label={t(isCurrent && isPlaying ? 'reels_pause' : 'reels_play')}
+            className={cn(
+              'pointer-events-auto w-20 h-20 rounded-full flex items-center justify-center border transition-all active:scale-95 backdrop-blur-md',
+              isCurrent && isPlaying
+                ? 'bg-white/25 border-white/50 text-white'
+                : 'bg-black/50 border-white/30 text-white hover:bg-black/70',
+            )}
+          >
+            {isCurrent && isPlaying ? (
+              <Pause className="w-9 h-9 fill-current" />
+            ) : (
+              <Play className="w-9 h-9 fill-current ml-1" />
+            )}
+          </button>
+        ) : (
+          <div className="pointer-events-auto px-4 py-2 rounded-full bg-black/65 border border-white/25 text-sm font-semibold text-zinc-300 backdrop-blur-md">
+            {t('reels_badge_unavailable')}
+          </div>
+        )}
+      </div>
+
+      {/* Meta */}
+      <div className="absolute left-4 right-24 bottom-6 z-10 space-y-2">
+        {(item.reasons.length > 0 || item.discovery) && (
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="note"
+            aria-label={t('reels_why_this_song')}
+            title={t('reels_why_this_song')}
+          >
+            {showDiscoveryBadge && item.discovery && (
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/50">
+                {t('reels_discovery_badge')}
+              </span>
+            )}
+            {item.reasons.map((r) => (
+              <span
+                key={r}
+                className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/25 text-primary border border-primary/40"
+              >
+                {r}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="flex items-end gap-3 flex-wrap">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl md:text-2xl font-bold leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] truncate">
+              {item.title}
+            </h2>
+            <p className="text-sm text-zinc-300 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate">
+              {item.artist}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-mono">
+            {item.duration ? <span>{fmtDur(item.duration)}</span> : null}
+            {!meta.canPlay && (
+              <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 font-sans font-semibold text-zinc-300">
+                {t(meta.badgeKey as 'reels_badge_unavailable')}
+              </span>
+            )}
+          </div>
+        </div>
+        {item.source && (
+          <p className="text-[10px] uppercase tracking-widest text-zinc-500">{item.source}</p>
+        )}
+      </div>
+    </div>
+  );
+});
+
+export function ReelsPage() {
+  const t = useT();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  const selectedLanguages = useSettingsStore((s) => s.selectedLanguages);
+  const lang = useMemo(() => {
+    const active = MUSIC_LANGUAGES.filter((l) => selectedLanguages.includes(l.id));
+    return (active[0] || MUSIC_LANGUAGES[0]).id;
+  }, [selectedLanguages]);
+
+  const [items, setItems] = useState<ReelFeedItem[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [mood, setMood] = useState<string | null>(null);
+  const [moods, setMoods] = useState<{ id: string; label: string }[]>(DEFAULT_MOODS);
+  const [loading, setLoading] = useState(true);
+  const [viewH, setViewH] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  const seedRef = useRef(nextSeed());
+  const loadSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const impressionedRef = useRef<Set<string>>(new Set());
+  const skippedRef = useRef<Set<string>>(new Set());
+  const lastActiveRef = useRef<{ feedId: string; at: number } | null>(null);
+  const eventQueueRef = useRef<ReelQueuedEvent[]>([]);
+  const userPlayedRef = useRef(false);
+  const switchInFlightRef = useRef(false);
+  const discoverySeenRef = useRef<Set<string>>(new Set());
+
+  // Exact full-screen height: the visible height of the surrounding <main>,
+  // measured so the bottom stack (mini player + nav) never overlaps and the
+  // first reel always starts flush under the mood chips.
+  useLayoutEffect(() => {
+    const main = rootRef.current?.closest('main');
+    if (!main) return;
+    const apply = () => setViewH(main.clientHeight);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(main);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => setReducedMotion(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
+  const flushEvents = useCallback(async () => {
+    const queue = eventQueueRef.current;
+    if (queue.length === 0) return;
+    eventQueueRef.current = [];
+    const { token, authFetch } = useAuthStore.getState();
+    if (!token) return;
+    try {
+      for (const batch of chunkEvents(queue, 25)) {
+        const res = await authFetch('/discovery/events', {
+          method: 'POST',
+          body: JSON.stringify({ events: batch }),
+        });
+        if (!res.ok) break;
+      }
+    } catch {
+      // Analytics must never break the feed.
+    }
+  }, []);
+
+  const queueEvent = useCallback(
+    (event: ReelQueuedEvent) => {
+      if (!useAuthStore.getState().token) return; // anonymous events can't be recorded
+      eventQueueRef.current = pushReelEvent(eventQueueRef.current, event);
+      if (eventQueueRef.current.length >= 5) void flushEvents();
+    },
+    [flushEvents],
+  );
+
+  // Discovery streak: every distinct gem the user engages with (plays,
+  // likes, queues) counts; celebrating every3rd keeps exploration rewarding
+  // without nagging. Resets with each new feed like the impression set.
+  const countDiscovery = useCallback(
+    (item: ReelFeedItem) => {
+      if (item.discovery !== true) return;
+      const seen = discoverySeenRef.current;
+      if (seen.has(item.feedId)) return;
+      seen.add(item.feedId);
+      if (shouldCelebrateDiscovery(seen.size)) {
+        toast(t('reels_discovery_streak', { n: seen.size }));
+      }
+    },
+    [t],
+  );
+
+  // Re-fetch when auth state flips (login/logout) — the feed itself reads
+  // the latest token at call time; this selector just drives the effect.
+  const authToken = useAuthStore((s) => s.token);
+
+  const load = useCallback(
+    async (moodId: string | null) => {
+      const seq = ++loadSeqRef.current;
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      setLoading(true);
+      try {
+        const res = await getReelFeed({
+          mood: moodId || undefined,
+          lang,
+          limit: 20,
+          seed: seedRef.current,
+          signal: ctrl.signal,
+          // Without this the backend's OptionalJwt guard serves the plain
+          // anonymous chart feed and the algorithm never personalizes.
+          token: useAuthStore.getState().token,
+        });
+        if (seq !== loadSeqRef.current) return; // stale response guard
+        setItems(res.items);
+        setActiveIndex(0);
+        impressionedRef.current = new Set();
+        skippedRef.current = new Set();
+        discoverySeenRef.current = new Set();
+        lastActiveRef.current = null;
+        switchInFlightRef.current = false;
+      } finally {
+        if (seq === loadSeqRef.current) setLoading(false);
+      }
+    },
+    [lang],
+  );
+
+  useEffect(() => {
+    void load(mood);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [mood, load, authToken]);
+
+  // Moods list (backend of record; static fallback keeps chips usable).
+  useEffect(() => {
+    let alive = true;
+    getAvailableMoods()
+      .then((list: any) => {
+        if (alive && Array.isArray(list) && list.length > 0) {
+          setMoods(
+            list.map((m: any) => ({
+              id: String(m?.id || ''),
+              label: String(m?.label || m?.id || ''),
+            })).filter((m) => m.id),
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Active detection: the section covering >55% of the scroller wins.
+  useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root || items.length === 0) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        let best = -1;
+        let bestRatio = 0;
+        for (const e of entries) {
+          if (!e.isIntersecting || e.intersectionRatio < bestRatio) continue;
+          const idx = Number((e.target as HTMLElement).dataset.reelIndex);
+          if (Number.isFinite(idx)) {
+            best = idx;
+            bestRatio = e.intersectionRatio;
+          }
+        }
+        if (best >= 0 && bestRatio >= 0.55) {
+          setActiveIndex((prev) => (prev === best ? prev : best));
+        }
+      },
+      { root, threshold: [0.55, 0.75] },
+    );
+    root.querySelectorAll('[data-reel-index]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [items.length, viewH]);
+
+  // Impression/skip accounting on every active change.
+  useEffect(() => {
+    const item = items[activeIndex];
+    const now = Date.now();
+    const prev = lastActiveRef.current;
+    if (prev && (!item || prev.feedId !== item.feedId)) {
+      const dwell = now - prev.at;
+      if (dwell < 1500 && !skippedRef.current.has(prev.feedId)) {
+        skippedRef.current.add(prev.feedId);
+        const prevItem = items.find((i) => i.feedId === prev.feedId);
+        queueEvent({ trackId: prev.feedId.split('|').pop() || '', eventType: 'skip', feedId: prev.feedId, mood: mood || undefined, dwellMs: dwell, title: prevItem?.title, artist: prevItem?.artist, discovery: prevItem?.discovery === true });
+      }
+    }
+    lastActiveRef.current = item ? { feedId: item.feedId, at: now } : null;
+    if (item && !impressionedRef.current.has(item.feedId)) {
+      impressionedRef.current.add(item.feedId);
+      queueEvent({ trackId: item.id, eventType: 'impression', feedId: item.feedId, mood: mood || undefined, dwellMs: 0, title: item.title, artist: item.artist, discovery: item.discovery === true });
+    }
+  }, [activeIndex, items, mood, queueEvent]);
+
+  // Continuous playback: once the user pressed play inside Reels, swiping
+  // moves the song with the card — but only for playable items and never
+  // hijacking playback that started elsewhere or is explicitly paused.
+  // switchInFlight lets a fast second swipe retarget an in-progress load
+  // (the player's loadSeq keeps only the latest one).
+  useEffect(() => {
+    if (!userPlayedRef.current) return;
+    const item = items[activeIndex];
+    if (!item) return;
+    if (!availabilityMeta(item.availability).canPlay) return;
+    const st = usePlayerStore.getState();
+    if (!st.currentSong) return;
+    const feedIds = new Set(items.map((i) => i.id));
+    if (!feedIds.has(st.currentSong.id)) {
+      switchInFlightRef.current = false;
+      return; // playback came from outside this feed
+    }
+    if (st.currentSong.id === item.id) {
+      switchInFlightRef.current = false;
+      return;
+    }
+    const inFlight = st.isLoadingAudio && switchInFlightRef.current;
+    if (!st.isPlaying && !inFlight) return; // paused or idle — don't hijack
+    switchInFlightRef.current = true;
+    st.setQueue(feedSongs(items, mood));
+    void st.setCurrentSong(reelItemToSong(item, mood));
+    queueEvent({ trackId: item.id, eventType: 'play', feedId: item.feedId, mood: mood || undefined, dwellMs: 0, title: item.title, artist: item.artist, discovery: item.discovery === true });
+  }, [activeIndex, items, mood, queueEvent]);
+
+  // Periodic analytics flush.
+  useEffect(() => {
+    const timer = setInterval(() => void flushEvents(), 5000);
+    return () => {
+      clearInterval(timer);
+      void flushEvents();
+    };
+  }, [flushEvents]);
+
+  const mounted = useMemo(
+    () => new Set(activeWindow(activeIndex, items.length, 1)),
+    [activeIndex, items.length],
+  );
+
+  const scrollToIndex = useCallback(
+    (idx: number) => {
+      const root = scrollerRef.current;
+      if (!root) return;
+      const el = root.querySelector(`[data-reel-index="${idx}"]`);
+      el?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    },
+    [reducedMotion],
+  );
+
+  // Keyboard navigation: Arrow/Page keys move the feed (Space already
+  // toggles playback via the app-wide handler).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        e.preventDefault();
+        const next = Math.min(items.length - 1, activeIndex + 1);
+        if (next !== activeIndex) scrollToIndex(next);
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        const prev = Math.max(0, activeIndex - 1);
+        if (prev !== activeIndex) scrollToIndex(prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeIndex, items.length, scrollToIndex]);
+
+  const onPlay = useCallback(
+    (item: ReelFeedItem) => {
+      const meta = availabilityMeta(item.availability);
+      if (!meta.canPlay) {
+        toast(t('reels_cannot_play'));
+        return;
+      }
+      const st = usePlayerStore.getState();
+      if (st.currentSong?.id === item.id) {
+        st.togglePlay();
+        return;
+      }
+      userPlayedRef.current = true;
+      void st.playSong(reelItemToSong(item, mood), feedSongs(items, mood), false);
+      queueEvent({ trackId: item.id, eventType: 'play', feedId: item.feedId, mood: mood || undefined, dwellMs: 0, title: item.title, artist: item.artist, discovery: item.discovery === true });
+      countDiscovery(item);
+    },
+    [items, mood, queueEvent, countDiscovery, t],
+  );
+
+  const onLike = useCallback(
+    (item: ReelFeedItem) => {
+      const wasLiked = useLibraryStore.getState().isLiked(item.id);
+      useLibraryStore.getState().toggleLike(item.id);
+      queueEvent({
+        trackId: item.id,
+        eventType: wasLiked ? 'unlike' : 'like',
+        feedId: item.feedId,
+        mood: mood || undefined,
+        title: item.title,
+        artist: item.artist,
+        discovery: item.discovery === true,
+      });
+      if (!wasLiked) countDiscovery(item);
+    },
+    [mood, queueEvent, countDiscovery],
+  );
+
+  const onHide = useCallback(
+    (item: ReelFeedItem) => {
+      queueEvent({
+        trackId: item.id,
+        eventType: 'not_interested',
+        feedId: item.feedId,
+        mood: mood || undefined,
+        title: item.title,
+        artist: item.artist,
+        discovery: item.discovery === true,
+      });
+      const idx = items.findIndex((x) => x.feedId === item.feedId);
+      const next = items.filter((x) => x.feedId !== item.feedId);
+      setItems(next);
+      if (idx === activeIndex) setActiveIndex(Math.min(activeIndex, Math.max(0, next.length - 1)));
+      else if (idx >= 0 && idx < activeIndex) setActiveIndex(activeIndex - 1);
+      toast(t('reels_hidden'));
+    },
+    [items, activeIndex, mood, queueEvent, t],
+  );
+
+  const onQueue = useCallback(
+    (item: ReelFeedItem) => {
+      if (!availabilityMeta(item.availability).canPlay) {
+        toast(t('reels_cannot_play'));
+        return;
+      }
+      usePlayerStore.getState().addToQueue(reelItemToSong(item, mood));
+      queueEvent({ trackId: item.id, eventType: 'queue', feedId: item.feedId, mood: mood || undefined, title: item.title, artist: item.artist, discovery: item.discovery === true });
+      countDiscovery(item);
+    },
+    [mood, queueEvent, countDiscovery, t],
+  );
+
+  const activeItem = items[activeIndex];
+  const showSkeleton = loading && items.length === 0;
+  // Mixed bucket feeds make the gem badge informative; a fresh user's
+  // entirely-discovery feed would turn it into wallpaper, so skip it there.
+  const mixedBuckets = useMemo(
+    () => items.some((i) => i.bucket !== undefined && i.bucket !== 'discovery'),
+    [items],
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative w-full overflow-hidden bg-black text-white"
+      style={{ height: viewH ? `${viewH}px` : '100dvh' }}
+    >
+      {/* Header + mood chips */}
+      <div className="absolute top-0 inset-x-0 z-20 bg-gradient-to-b from-black/85 via-black/45 to-transparent pt-3 pb-5">
+        <div className="flex items-center justify-between px-4 gap-3">
+          <h1 className="text-lg font-bold tracking-tight">{t('reels_title')}</h1>
+          <button
+            onClick={() => {
+              seedRef.current = nextSeed();
+              void load(mood);
+            }}
+            disabled={loading}
+            aria-label={t('reels_refresh')}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold hover:bg-white/20 transition-all disabled:opacity-50"
+          >
+            <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+            {t('reels_refresh')}
+          </button>
+        </div>
+        <div className="mt-2.5 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button
+            onClick={() => setMood(null)}
+            aria-pressed={mood === null}
+            className={cn(
+              'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
+              mood === null
+                ? 'bg-white text-black border-white'
+                : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
+            )}
+          >
+            {t('reels_mood_all')}
+          </button>
+          {moods.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setMood(m.id === mood ? null : m.id)}
+              aria-pressed={mood === m.id}
+              className={cn(
+                'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
+                mood === m.id
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
+              )}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        {/* Anonymous feed reminder: without a session the backend serves the
+            generic trending pool — say so instead of silently under-serving. */}
+        {!authToken && (
+          <div className="px-4 mt-2.5">
+            <button
+              onClick={() => useNavStore.getState().go('profile')}
+              className="w-full rounded-full bg-amber-400/15 border border-amber-300/30 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/25 transition-all"
+            >
+              {t('reels_login_hint')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Feed scroller */}
+      <div
+        ref={scrollerRef}
+        className="h-full w-full overflow-y-auto overscroll-contain snap-y snap-mandatory"
+      >
+        {showSkeleton && (
+          <div className="h-full flex flex-col items-center justify-center gap-3 text-zinc-400">
+            <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-primary" />
+            <p className="text-sm">{t('reels_loading')}</p>
+          </div>
+        )}
+
+        {!showSkeleton && items.length === 0 && (
+          <div className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
+            <p className="text-lg font-semibold text-zinc-200">{t('reels_empty')}</p>
+            <p className="text-sm text-zinc-400">{t('reels_empty_hint')}</p>
+            <button
+              onClick={() => {
+                seedRef.current = nextSeed();
+                void load(mood);
+              }}
+              className="mt-2 flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-black text-sm font-semibold hover:opacity-90 transition-opacity"
+            >
+              <RefreshCw className="w-4 h-4" />
+              {t('reels_refresh')}
+            </button>
+          </div>
+        )}
+
+        {items.map((item, i) => (
+          <section
+            key={item.feedId}
+            data-reel-index={i}
+            className="relative w-full snap-start"
+            style={{ height: viewH ? `${viewH}px` : '100dvh' }}
+            aria-label={`${item.title} — ${item.artist}`}
+          >
+            {mounted.has(i) ? (
+              <ReelCard
+                item={item}
+                onPlay={onPlay}
+                onLike={onLike}
+                onHide={onHide}
+                onQueue={onQueue}
+                showDiscoveryBadge={mixedBuckets}
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-black to-zinc-900" />
+            )}
+          </section>
+        ))}
+      </div>
+
+      {/* Screen-reader announcement of the centered reel */}
+      <div className="sr-only" aria-live="polite">
+        {activeItem ? `${activeItem.title} — ${activeItem.artist}` : ''}
+      </div>
+    </div>
+  );
+}

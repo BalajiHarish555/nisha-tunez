@@ -1,0 +1,12 @@
+node_modules
+dist
+.idea
+*.local
+.DS_Store
+npm-debug.log*
+
+# Android signing secrets — never commit
+android/KEYSTORE-CREDENTIALS.txt
+android/keystore.properties
+*.jks
+*.keystore

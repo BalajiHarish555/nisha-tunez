@@ -1,0 +1,781 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------ */
+/* Appearance engine: accent themes + lyric size + ambient glow.       */
+/* The app is driven by data attributes on <html>, set from Settings   */
+/* (and a boot script in index.html so saved choices apply pre-mount). */
+/* Unlayered rules intentionally win over Tailwind's layered utilities. */
+/* ------------------------------------------------------------------ */
+
+:root,
+:root[data-accent='frost'] {
+  --accent: #F5F5F5;
+  --accent-ink: #000000;
+}
+:root[data-accent='green'] {
+  --accent: #1DB954;
+  --accent-ink: #000000;
+}
+:root[data-accent='violet'] {
+  --accent: #8B5CF6;
+  --accent-ink: #ffffff;
+}
+:root[data-accent='rose'] {
+  --accent: #F43F5E;
+  --accent-ink: #ffffff;
+}
+:root[data-accent='sky'] {
+  --accent: #38BDF8;
+  --accent-ink: #000000;
+}
+
+/* Interactive fills (play buttons, pills, badges, toggles, dots) */
+[data-accent] .bg-primary {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+}
+[data-accent] .bg-primary\/10 {
+  background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+[data-accent] .bg-primary\/20 {
+  background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+[data-accent] .border-primary {
+  border-color: var(--accent);
+}
+[data-accent] .border-primary\/20 {
+  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+[data-accent] .ring-primary {
+  --tw-ring-color: var(--accent);
+}
+[data-accent] .ring-primary\/80 {
+  --tw-ring-color: color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+/* Legacy hardcoded green actives (shuffle / repeat / status pills) */
+[data-accent] .text-\[\#1db954\] {
+  color: var(--accent);
+}
+[data-accent] .bg-\[\#1db954\]\/15 {
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+[data-accent] .bg-\[\#1db954\]\/20 {
+  background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* Karaoke sync dot + queue equalizer bars follow the accent */
+[data-accent] .karaoke-sync-dot {
+  background-color: var(--accent);
+}
+
+/* Lyric text size */
+:root[data-lyric-size='s'] .lyrics-line {
+  font-size: 0.95rem;
+}
+:root[data-lyric-size='l'] .lyrics-line {
+  font-size: 1.3rem;
+}
+:root[data-lyric-size='s'] .lyric-line.text-xl,
+:root[data-lyric-size='s'] .lyric-line.text-2xl {
+  font-size: 1.15rem;
+}
+:root[data-lyric-size='l'] .lyric-line.text-xl,
+:root[data-lyric-size='l'] .lyric-line.text-2xl {
+  font-size: 1.75rem;
+}
+@media (min-width: 768px) {
+  :root[data-lyric-size='s'] .lyric-line.md\:text-2xl {
+    font-size: 1.25rem;
+  }
+  :root[data-lyric-size='l'] .lyric-line.md\:text-2xl {
+    font-size: 1.9rem;
+  }
+}
+
+/* Ambient background glow kill-switch */
+:root[data-glow='off'] .cinematic-blur {
+  display: none;
+}
+
+body {
+  background-color: #08090C;
+  color: #F5F5F5;
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Custom scrollbar for a premium feel */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.cinematic-blur {
+  filter: blur(80px);
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.metadata-pill {
+  width: max-content;
+  max-width: 360px;
+  padding: 6px 20px; /* Increased side padding so text clears the rounded edges */
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-blur: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  overflow: hidden;
+  white-space: nowrap;
+  margin: 0 auto;
+}
+
+.metadata-pill-text {
+  display: inline-block;
+  white-space: nowrap;
+  transition: transform 0.3s ease;
+}
+
+.metadata-pill:hover .metadata-pill-text {
+  transform: translateX(min(0px, calc(-100% + 320px)));
+  transition-duration: 6s;
+  transition-timing-function: linear;
+}
+
+.action-bar-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 16px; /* Balanced vertical rhythm */
+}
+
+.action-btn {
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.action-btn:hover {
+  transform: scale(1.08);
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.lyrics-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+}
+
+.progress-bar-fill {
+  background: linear-gradient(90deg, #ffffff 0%, #e0e0e0 100%);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+}
+
+.miniplayer-volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100px;
+  height: 16px;
+  background: transparent;
+  outline: none;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.miniplayer-volume-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    #ffffff var(--volume-percent, 50%),
+    rgba(255, 255, 255, 0.2) var(--volume-percent, 50%)
+  );
+}
+
+.miniplayer-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border-radius: 50%;
+  cursor: pointer;
+  /* Centers the 12px thumb on the 4px runnable track. `margin-top: 0`
+     would pin the thumb's top edge to the track top (8px low) — this
+     offset is what actually centers it in Chrome/Safari. */
+  margin-top: -4px;
+}
+
+.miniplayer-volume-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.miniplayer-volume-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff;
+}
+
+.miniplayer-volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* Lucide icons are inline SVGs: unlike HTML elements their transform
+   origin defaults to the top-left corner, so animate-spin orbits instead
+   of rotating in place. Pin every spinning icon to its own center. */
+svg.animate-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    #ffffff var(--volume-percent, 50%),
+    rgba(255, 255, 255, 0.2) var(--volume-percent, 50%)
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+  margin-top: -4px; /* Centers 12px thumb on 4px track height */
+  transition: transform 0.15s ease;
+}
+
+.volume-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Library track rows: full-width list items with hover affordance */
+
+/* Sidebar active route: accent pill + left bar (inset shadow avoids
+   the 3px layout shift a real border would cause).
+   Both .nav-item and .nav-link hooks are styled (same element). */
+.nav-item.active,
+.nav-link.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 #ffffff;
+}
+
+/* Library track table rows: artwork / title / artist / duration / play / download */
+.track-list-item {
+  display: grid;
+  grid-template-columns: 48px 1fr 1fr 80px 40px 40px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  transition: background 0.2s ease;
+}
+
+.track-list-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 640px) {
+  .track-list-item {
+    grid-template-columns: 48px 1fr 40px 40px;
+  }
+  .track-list-item .track-artist-col,
+  .track-list-item .track-duration-col {
+    display: none;
+  }
+}
+
+/* Recent-rail card titles: comfortable single-line truncation */
+.card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+  padding-bottom: 2px;
+}
+
+/* Home recommendations: responsive multi-column card grid */
+.recommendations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* Sidebar branding: presence without breaking layout */
+.sidebar-logo-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
+}
+
+/* Make the logo icon larger */
+.sidebar-logo-container svg,
+.sidebar-logo-container img {
+  width: 32px; /* Increased from smaller size */
+  height: 32px;
+}
+
+/* Scale up the "Yazh Isai" brand title */
+.sidebar-brand-name {
+  font-size: 1.15rem; /* Makes it bolder and more readable */
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+/* Sidebar menu items: consistent padding, hover + active states */
+.sidebar-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: #a7a7a7;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-menu-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-menu-item.active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  font-weight: 600;
+}
+
+/* Mood cards: tactile hover lift */
+.mood-card {
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.mood-card:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.15);
+}
+
+/* Featured journey cards: compact, responsive column flow */
+.journey-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Jump-back-in titles: strict single-line ellipsis */
+.jump-card-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.9rem;
+}
+
+/* Hide scrollbars on horizontal rails while keeping scrollability */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Library filter pill navigation */
+.library-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.tab-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #a7a7a7;
+  border: none;
+  padding: 8px 18px;
+  border-radius: 20px;
+  font-weight: 500;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tab-btn.active,
+.tab-btn:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* Playlist action bar + primary buttons */
+.action-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.create-btn, .import-btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: none;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.create-btn {
+  background: #ffffff;
+  color: #000000;
+}
+
+.create-btn:hover {
+  opacity: 0.9;
+}
+
+.import-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.import-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Main centered grid + cards */
+.main-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 20px;
+}
+
+.grid-card {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 20px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.grid-card:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-4px);
+}
+
+.grid-card.featured {
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.03) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.grid-card .card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+.grid-card h3 {
+  font-weight: 700;
+  font-size: 1rem;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.grid-card p {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Liked-songs quick banner */
+.quick-banner {
+  background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 16px 20px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.quick-banner:hover {
+  background: linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.06) 100%);
+}
+
+.quick-banner h3 {
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.quick-banner p {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Local tab header + file import */
+.local-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.local-header-bar h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.local-header-bar p {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.import-file-btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #000000;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+  white-space: nowrap;
+}
+
+.import-file-btn:hover {
+  opacity: 0.9;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.now-playing-header-bar {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.header-left-btn {
+  position: absolute;
+  left: 24px;
+}
+
+.header-right-btn {
+  position: absolute;
+  right: 24px;
+}
+
+.header-title-block {
+  text-align: center;
+}
+
+/* Modal chrome: soft idle close button, dimmed + blurred backdrop */
+.modal-close-btn {
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+
+.modal-close-btn:hover {
+  opacity: 1;
+}
+
+.modal-backdrop {
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Lyrics readability: brighter inactive lines, glowing active line */
+.lyrics-line {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 1.1rem;
+  line-height: 1.8;
+  transition: all 0.2s ease;
+}
+
+.lyrics-line.active {
+  color: #ffffff;
+  font-weight: 600;
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+}
+
+/* Cinematic active-line glow (respects the glow toggle; !important beats
+ * the inline text-shadow the karaoke renderer writes on p/span children) */
+:root:not([data-glow='off']) .lyrics-line.active,
+:root:not([data-glow='off']) .lyrics-line.active p,
+:root:not([data-glow='off']) .lyrics-line.active span {
+  text-shadow:
+    0 0 6px rgba(255, 255, 255, 0.55),
+    0 0 24px color-mix(in srgb, var(--accent, #1db954) 70%, transparent),
+    0 0 52px color-mix(in srgb, var(--accent, #1db954) 35%, transparent),
+    0 2px 14px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Karaoke focus: soft-dim everything except the active line (plain view
+ * has no .active, so it is untouched) */
+.lyrics-modal-content:has(.lyrics-line.active) .lyric-line:not(.active) {
+  filter: blur(0.4px);
+}
+
+/* Lyrics overlay backdrop: deeper frost + edge vignette for contrast */
+.lyrics-backdrop {
+  background: rgba(0, 0, 0, 0.85) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
+  backdrop-filter: blur(22px) saturate(140%) !important;
+}
+
+.lyrics-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+/* Lyrics modal close (X): clear of the card corner, soft idle state */
+.lyrics-modal-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 9999px;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.lyrics-modal-close:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Lyrics modal containment: capped card + scrolling body */
+.lyrics-modal-card {
+  max-width: 520px;
+  width: 90%;
+  overflow: hidden; /* Prevents text from leaking outside box borders */
+  border-radius: 16px;
+  position: relative;
+}
+
+/* Lyrics modal body / scroll container */
+.lyrics-modal-content {
+  max-height: 65vh; /* Limits height so it stays inside the viewport */
+  overflow-y: auto; /* Enforces scrolling for long text */
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Soft bottom fade: lines dissolve as they roll off the scroll edge */
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 48px), transparent 100%);
+  mask-image: linear-gradient(to bottom, black calc(100% - 48px), transparent 100%);
+}
+
+/* Individual lyric lines: wrap long Tamil words inside the box */
+.lyric-line {
+  width: 100%;
+  max-width: 100%;
+  text-align: center;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: normal; /* Allows lines to wrap naturally if container shrinks */
+  margin: 8px 0;
+}
+
+/* Bottom fade: the last lyric line soft-dissolves into the card edge
+ * (dismissal lives in the top-right X + backdrop click) */
+.lyrics-modal-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 72px;
+  background: linear-gradient(to top, #1e1e1e, rgba(30, 30, 30, 0));
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Thin, unobtrusive lyrics scrollbar */
+.lyrics-scroll-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.lyrics-scroll-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lyrics-scroll-container::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}

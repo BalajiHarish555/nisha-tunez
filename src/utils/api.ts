@@ -1,0 +1,264 @@
+// Relative by default: the backend serves the frontend, so same-origin
+// works locally AND in cloud. Override with VITE_API_URL when the API
+// lives elsewhere. (Local `vite dev` is proxied — see vite.config.ts.)
+export const API_BASE_URL = `${import.meta.env.VITE_API_URL || ''}/api/v1`;
+
+export async function fetchFromAPI(endpoint: string, options: RequestInit = {}) {
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`API error ${response.status}: ${response.statusText}`);
+    }
+    return await response.json();
+  } catch (error) {
+    console.error(`Error fetching ${endpoint}:`, error);
+    throw error;
+  }
+}
+
+export async function getYouTubeStreamDetails(
+  id: string,
+  title?: string,
+  artist?: string,
+  quality?: 'best' | 'saver',
+): Promise<{ streamUrl: string; proxyUrl?: string; qualityLabel: string; bitrate?: number; codec?: string; source?: string; mimeType?: string } | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  try {
+    const params = new URLSearchParams();
+    if (title) params.set('title', title);
+    if (artist) params.set('artist', artist);
+    if (quality) params.set('quality', quality);
+    const qs = params.toString();
+    const res = await fetch(`${API_BASE_URL}/tracks/stream/${id}${qs ? `?${qs}` : ''}`, {
+      signal: controller.signal,
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.streamUrl) {
+        return {
+          streamUrl: data.streamUrl,
+          proxyUrl: typeof data.proxyUrl === 'string' ? data.proxyUrl : undefined,
+          qualityLabel: data.qualityLabel || '~160kbps Opus (High)',
+          bitrate: data.bitrate || 160,
+          codec: data.codec || 'Opus',
+          source: data.source,
+          mimeType: data.mimeType,
+        };
+      }
+    }
+  } catch (err) {
+    console.error('Error fetching stream details from backend:', err);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+  return null;
+}
+
+export function getYouTubeStreamUrl(id: string): Promise<string | null> {
+  return getYouTubeStreamDetails(id).then((d) => d?.streamUrl || null).catch(() => null);
+}
+
+export async function getTrendingTracks(
+  limit = 30,
+  opts: { lang?: string; stable?: boolean } = {},
+): Promise<any[]> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  try {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (opts.lang) params.set('lang', opts.lang);
+    if (opts.stable) params.set('stable', '1');
+    const res = await fetch(`${API_BASE_URL}/tracks/trending?${params.toString()}`, {
+      signal: controller.signal,
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) return data;
+    }
+  } catch (err) {
+    console.warn('Trending backend unreachable:', err);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+  return [];
+}
+
+// Session cache: backspacing/retyping the same query must never hit the
+// network twice. Short TTL — search results go stale fast.
+const searchCache = new Map<string, { at: number; data: any[] }>();
+const SEARCH_CACHE_TTL = 5 * 60 * 1000;
+const SEARCH_CACHE_MAX = 30;
+
+function readSearchCache(query: string): any[] | null {
+  const key = query.trim().toLowerCase();
+  const hit = searchCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > SEARCH_CACHE_TTL) {
+    searchCache.delete(key);
+    return null;
+  }
+  return hit.data;
+}
+
+function writeSearchCache(query: string, data: any[]) {
+  const key = query.trim().toLowerCase();
+  if (searchCache.has(key)) searchCache.delete(key);
+  searchCache.set(key, { at: Date.now(), data });
+  while (searchCache.size > SEARCH_CACHE_MAX) {
+    const oldest = searchCache.keys().next();
+    if (oldest.done) break;
+    searchCache.delete(oldest.value);
+  }
+}
+
+export function prefetchSearch(query: string): void {
+  const q = (query || '').trim();
+  if (!q || readSearchCache(q)) return;
+  searchYouTubeTracks(q).catch(() => undefined);
+}
+
+export async function searchYouTubeTracks(query: string, outerSignal?: AbortSignal): Promise<any[]> {
+  if (!query || !query.trim()) return Promise.resolve([]);
+  const cached = readSearchCache(query);
+  if (cached) return cached;
+
+  // NOTE: search goes through our backend only. Calling YouTube's InnerTube
+  // API directly from the browser was removed — it can never work there
+  // (YouTube sends no CORS headers, so every call died with ERR_FAILED).
+  // If this fails, the backend is most likely not running.
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const onOuterAbort = () => controller.abort();
+  if (outerSignal) {
+    if (outerSignal.aborted) controller.abort();
+    else outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+  }
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/tracks/search/youtube?q=${encodeURIComponent(query)}`,
+      { signal: controller.signal },
+    );
+    if (response.ok) {
+      const data = await response.json();
+      if (Array.isArray(data) && data.length > 0) {
+        writeSearchCache(query, data);
+        return data;
+      }
+    } else {
+      console.warn(`Search backend responded ${response.status} — is the backend running?`);
+    }
+  } catch (err: any) {
+    if (err?.name !== 'AbortError') {
+      console.warn(
+        'Search backend unreachable (start it with `npm start` in yzh-backend-pro):',
+        err?.message || err,
+      );
+    }
+  } finally {
+    clearTimeout(timeoutId);
+    if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
+  }
+
+  return [];
+}
+
+export async function getAvailableMoods() {
+  try {
+    return await fetchFromAPI('/discovery/moods');
+  } catch (err) {
+    console.error('Available moods error:', err);
+    return [];
+  }
+}
+
+export async function getSuggestedJourneys() {
+  try {
+    return await fetchFromAPI('/journeys/suggestions');
+  } catch (err) {
+    console.error('Suggested journeys error:', err);
+    return [];
+  }
+}
+
+export async function getLocalTracks(mood?: string) {
+  try {
+    const url = mood ? `/tracks?mood=${encodeURIComponent(mood)}` : '/tracks';
+    return await fetchFromAPI(url);
+  } catch (err) {
+    console.error('Local tracks error:', err);
+    return [];
+  }
+}
+
+// --- Reels ----------------------------------------------------------------
+
+import type { ReelFeedResponse } from './reels';
+
+/**
+ * Reels feed. Never throws: on timeout/failure it resolves to an empty
+ * response so the screen can render an honest empty/error state instead of
+ * crashing the feed loop. Stale responses are the caller's guard (seq) —
+ * this helper only guarantees one in-flight abort per signal.
+ */
+export async function getReelFeed(opts: {
+  mood?: string;
+  lang?: string;
+  limit?: number;
+  seed?: string;
+  signal?: AbortSignal;
+  /** Auth token — REQUIRED for the algorithm to personalize (OptionalJwt
+   *  guard: absent/invalid token silently serves the anonymous feed). */
+  token?: string | null;
+} = {}): Promise<ReelFeedResponse> {
+  const fallback = (seed: string, mood: string | null, lang: string): ReelFeedResponse => ({
+    seed,
+    mood,
+    lang,
+    generatedAt: new Date().toISOString(),
+    count: 0,
+    items: [],
+  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const onOuterAbort = () => controller.abort();
+  if (opts.signal) {
+    if (opts.signal.aborted) controller.abort();
+    else opts.signal.addEventListener('abort', onOuterAbort, { once: true });
+  }
+  try {
+    const params = new URLSearchParams();
+    if (opts.mood) params.set('mood', opts.mood);
+    if (opts.lang) params.set('lang', opts.lang);
+    if (opts.limit) params.set('limit', String(opts.limit));
+    if (opts.seed) params.set('seed', opts.seed);
+    const qs = params.toString();
+    const res = await fetch(`${API_BASE_URL}/discovery/feed${qs ? `?${qs}` : ''}`, {
+      signal: controller.signal,
+      headers: opts.token ? { Authorization: `Bearer ${opts.token}` } : undefined,
+    });
+    if (!res.ok) {
+      console.warn(`Reels feed responded ${res.status}`);
+      return fallback(opts.seed || 'default', opts.mood || null, opts.lang || 'tamil');
+    }
+    const data = await res.json();
+    if (!data || !Array.isArray(data.items)) {
+      return fallback(opts.seed || 'default', opts.mood || null, opts.lang || 'tamil');
+    }
+    return data as ReelFeedResponse;
+  } catch (err: any) {
+    if (err?.name !== 'AbortError' || !opts.signal?.aborted) {
+      console.warn('Reels feed unreachable:', err?.message || err);
+    }
+    return fallback(opts.seed || 'default', opts.mood || null, opts.lang || 'tamil');
+  } finally {
+    clearTimeout(timeoutId);
+    if (opts.signal) opts.signal.removeEventListener('abort', onOuterAbort);
+  }
+}
