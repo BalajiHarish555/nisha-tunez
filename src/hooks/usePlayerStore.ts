@@ -249,6 +249,142 @@ function dropStandby() {
   prefetching = false;
 }
 
+// ---------------------------------------------------------------------------
+// Speaker handoff ramps.
+//
+// Switching songs used to hard-stop every audible element the instant a new
+// load began: a jarring cut mid-note plus a silent gap while the stream
+// resolved. These ramps hand the speakers over gracefully instead — the
+// outgoing track fades (~220ms) WHILE the new stream resolves, then the new
+// track fades in (~200ms). The single timer channel guarantees only one ramp
+// runs at a time, and every capture ends in pause + reset + volume restore,
+// so two elements can never sound at once.
+// ---------------------------------------------------------------------------
+
+let volRampTimer: ReturnType<typeof setInterval> | null = null;
+let volRampTargets: { el: HTMLAudioElement }[] = [];
+
+function cancelVolRamp() {
+  if (volRampTimer) {
+    clearInterval(volRampTimer);
+    volRampTimer = null;
+  }
+  volRampTargets = [];
+}
+
+/**
+ * Stop any running ramp where it stands and hard-stop every element it had
+ * captured (pause + seek 0 + restore full volume). Use right before a new
+ * sound starts or when a load must fall silent immediately.
+ */
+function finalizeVolRamp() {
+  const captured = volRampTargets;
+  cancelVolRamp();
+  const vol = usePlayerStore.getState().volume;
+  for (const t of captured) {
+    try {
+      t.el.pause();
+      t.el.currentTime = 0;
+      t.el.volume = vol;
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Ramp every AUDIBLE element down to silence over ~220ms instead of a hard
+ * cut. Strict `paused === false` so idle/prefetch elements (and test mocks
+ * that leave `paused` undefined) are never captured.
+ */
+function fadeAudibleOut(ms = 220) {
+  cancelVolRamp();
+  const seen = new Set<HTMLAudioElement>();
+  const consider = (el: HTMLAudioElement | null | undefined) => {
+    if (!el || seen.has(el)) return;
+    try {
+      if (el.paused === false && el.volume > 0) {
+        seen.add(el);
+        volRampTargets.push({ el });
+      }
+    } catch {
+      // ignore
+    }
+  };
+  consider(globalAudio);
+  for (const el of els) consider(el);
+  if (volRampTargets.length === 0) return;
+  const captured = volRampTargets;
+  const steps = Math.max(1, Math.round(ms / 50));
+  const startVol = captured.map((t) => {
+    try {
+      return t.el.volume;
+    } catch {
+      return usePlayerStore.getState().volume;
+    }
+  });
+  let k = 0;
+  volRampTimer = setInterval(() => {
+    k += 1;
+    const r = Math.max(0, 1 - k / steps);
+    captured.forEach((t, i) => {
+      try {
+        t.el.volume = Math.max(0, startVol[i] * r);
+        if (r === 0) {
+          t.el.pause();
+          t.el.currentTime = 0;
+          t.el.volume = usePlayerStore.getState().volume;
+        }
+      } catch {
+        // ignore
+      }
+    });
+    if (r === 0) {
+      clearInterval(volRampTimer!);
+      volRampTimer = null;
+      volRampTargets = [];
+    }
+  }, 50);
+}
+
+/**
+ * Ramp a freshly-started track in from silence to the user's volume so the
+ * handoff doesn't pop. Always converges to the live store volume (changes
+ * mid-ramp are picked up) and restores immediately if paused mid-ramp.
+ */
+function fadeInAudible(el: HTMLAudioElement, ms = 200) {
+  cancelVolRamp();
+  volRampTargets = [{ el }];
+  const steps = Math.max(1, Math.round(ms / 40));
+  let k = 0;
+  try {
+    el.volume = 0;
+  } catch {
+    // ignore
+  }
+  volRampTimer = setInterval(() => {
+    k += 1;
+    try {
+      const target = usePlayerStore.getState().volume;
+      if (el.paused) {
+        clearInterval(volRampTimer!);
+        volRampTimer = null;
+        volRampTargets = [];
+        el.volume = target;
+        return;
+      }
+      el.volume = k >= steps ? target : Math.min(target, target * (k / steps));
+      if (k >= steps) {
+        clearInterval(volRampTimer!);
+        volRampTimer = null;
+        volRampTargets = [];
+      }
+    } catch {
+      // ignore
+    }
+  }, 40);
+}
+
 let mediaSessionWired = false;
 
 function setupMediaSession() {
@@ -872,16 +1008,21 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   casting: false,
 
   setCurrentSong: async (song) => {
-    // SILENCE ALL PREVIOUS AUDIO INSTANTLY
+    // HAND OFF THE SPEAKERS GRACEFULLY: ramp whatever is audible down while
+    // the new stream resolves (a reel tap must not chop the song mid-note).
+    // The outgoing ramp always ends in pause + reset, and the incoming track
+    // fades in on play — one sound at a time, never a jarring cut.
     cancelFade();
     dropStandby();
+    cancelVolRamp();
     const seq = ++loadSeq;
     pausedMidLoad = false;
 
     const audio = getAudioElement();
-    silenceOthers(audio);
+    fadeAudibleOut();
 
     if (get().casting) {
+      finalizeVolRamp();
       set({ currentSong: song, isPlaying: false, isLoadingAudio: true, currentTime: 0, progress: 0 });
       try {
         audio.pause();
@@ -903,13 +1044,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return;
     }
 
-    audio.pause();
-    try {
-      audio.currentTime = 0;
-    } catch {
-      // ignore
-    }
-
+    // Old track keeps FADE-OUTING while we resolve — no hard stop up front,
+    // and the ramp owns every audible element so nothing overlaps the song.
     set({ currentSong: song, isPlaying: false, isLoadingAudio: true, currentTime: 0, progress: 0 });
 
     const r = await resolveStream(song);
@@ -918,10 +1054,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     // User hit pause while resolving — honor it instead of auto-playing.
     if (pausedMidLoad) {
       pausedMidLoad = false;
+      finalizeVolRamp();
+      silenceOthers();
       set({ isLoadingAudio: false, isPlaying: false });
       return;
     }
     if (!r) {
+      finalizeVolRamp();
+      silenceOthers();
       toast('This song is unavailable right now');
       set({ isLoadingAudio: false, isPlaying: false });
       return;
@@ -951,7 +1091,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const audioEl = live;
 
     ensureGraph(audioEl);
-    audioEl.volume = get().volume;
+    // Full handover point: stop the outgoing ramp for good (it ends in
+    // pause + restored volume) and start this track from silence so
+    // markPlaying can fade it IN instead of it popping at full blast.
+    finalizeVolRamp();
+    try {
+      audioEl.pause();
+      audioEl.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    audioEl.volume = 0;
     audioEl.preload = 'auto';
     // Drop any stale one-shot fallback from the previous track on this element.
     try {
@@ -974,11 +1124,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     // a song that is already playing audibly.
     const markPlaying = () => {
       if (seq !== loadSeq) return;
+      fadeInAudible(audioEl);
       set({ isPlaying: true, isLoadingAudio: false });
       prefetchNext().catch(() => undefined);
     };
     const markIdle = () => {
       if (seq !== loadSeq) return;
+      // Failed start — never leave the element muted for the next play.
+      finalizeVolRamp();
+      try {
+        audioEl.volume = get().volume;
+      } catch {
+        // ignore
+      }
       if (r.url.startsWith('/offline-track-')) {
         // Offline bytes gone (browser evicted the cache) — drop the stale
         // entry so the tick disappears and the next tap re-downloads.

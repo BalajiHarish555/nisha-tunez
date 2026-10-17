@@ -100,7 +100,7 @@ const ReelCard = React.memo(function ReelCard({
           aria-pressed={liked}
           title={t(liked ? 'reels_unlike' : 'reels_like')}
           className={cn(
-            'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all active:scale-95',
+            'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95',
             liked
               ? 'bg-primary/90 border-primary text-black'
               : 'bg-black/45 border-white/20 text-white hover:bg-black/65',
@@ -115,7 +115,7 @@ const ReelCard = React.memo(function ReelCard({
           onClick={() => onHide(item)}
           aria-label={t('reels_not_interested')}
           title={t('reels_not_interested')}
-          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
+          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:scale-110 transition-all active:scale-95"
         >
           <Ban className="w-6 h-6" />
           <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
@@ -126,7 +126,7 @@ const ReelCard = React.memo(function ReelCard({
           onClick={() => onQueue(item)}
           aria-label={t('reels_add_queue')}
           title={t('reels_add_queue')}
-          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 transition-all active:scale-95"
+          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:scale-110 transition-all active:scale-95"
         >
           <ListPlus className="w-6 h-6" />
           <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
@@ -161,8 +161,9 @@ const ReelCard = React.memo(function ReelCard({
         )}
       </div>
 
-      {/* Meta */}
-      <div className="absolute left-4 right-24 bottom-6 z-10 space-y-2">
+      {/* Meta — sits on a soft dark glass scrim so title/artist/badges stay
+          readable over busy cinematic backdrops (Rajinikanth frames etc.) */}
+      <div className="absolute left-4 right-24 bottom-6 z-10 space-y-2 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 p-3 shadow-lg shadow-black/40">
         {(item.reasons.length > 0 || item.discovery) && (
           <div
             className="flex flex-wrap gap-1.5"

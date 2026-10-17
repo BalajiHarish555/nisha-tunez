@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { usePlayerStore } from './usePlayerStore';
+import { useNavStore } from './useNavStore';
 
 /**
  * Desktop media shortcuts, wired app-wide:
@@ -13,6 +14,8 @@ import { usePlayerStore } from './usePlayerStore';
  *    would otherwise double-fire the control)
  *  - navigation/volume keys only claim the event while a song is loaded, so
  *    a resting page keeps its normal keyboard scrolling.
+ *  - on Reels, ArrowUp/Down belong to FEED navigation (the Reels handler
+ *    advances/rewinds cards) — volume never steals those keys there.
  */
 const isTypingTarget = (target: EventTarget | null): boolean => {
   const el = target as HTMLElement | null;
@@ -40,12 +43,15 @@ export function useKeyboardShortcuts() {
       }
 
       if (!st.currentSong) return;
+      const onReels = useNavStore.getState().page === 'reels';
       switch (e.key) {
         case 'ArrowUp':
+          if (onReels) return;
           e.preventDefault();
           st.setVolume(roundVol(st.volume + 0.05));
           break;
         case 'ArrowDown':
+          if (onReels) return;
           e.preventDefault();
           st.setVolume(roundVol(st.volume - 0.05));
           break;
