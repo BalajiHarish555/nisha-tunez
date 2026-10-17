@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { STRINGS, StringKey } from './strings';
 import { useSettingsStore } from '../hooks/useSettingsStore';
 
@@ -11,17 +12,22 @@ export function humanizeKey(key: string | number): string {
     .join(' ');
 }
 
-/** Reactive translator: re-renders the caller when the language changes. */
+/** Reactive translator: re-renders the caller when the language changes.
+ *  Identity is stable per language — `t` is safe to list in useEffect /
+ *  useCallback dependency arrays without triggering refetch loops. */
 export function useT() {
   const lang = useSettingsStore((s) => s.lang);
-  return (key: StringKey, vars?: Vars): string => {
-    const dict = STRINGS[lang] || STRINGS.en;
-    let text: string = (dict as Record<string, string>)[key] ?? STRINGS.en[key] ?? humanizeKey(key);
-    if (vars) {
-      for (const [k, v] of Object.entries(vars)) {
-        text = text.split(`{${k}}`).join(String(v));
+  return useCallback(
+    (key: StringKey, vars?: Vars): string => {
+      const dict = STRINGS[lang] || STRINGS.en;
+      let text: string = (dict as Record<string, string>)[key] ?? STRINGS.en[key] ?? humanizeKey(key);
+      if (vars) {
+        for (const [k, v] of Object.entries(vars)) {
+          text = text.split(`{${k}}`).join(String(v));
+        }
       }
-    }
-    return text;
-  };
+      return text;
+    },
+    [lang],
+  );
 }

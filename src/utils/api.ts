@@ -213,20 +213,14 @@ export async function getReelFeed(opts: {
   limit?: number;
   seed?: string;
   signal?: AbortSignal;
-  /** Auth token — REQUIRED for the algorithm to personalize (OptionalJwt
+  /** Auth token - REQUIRED for the algorithm to personalize (OptionalJwt
    *  guard: absent/invalid token silently serves the anonymous feed). */
   token?: string | null;
 } = {}): Promise<ReelFeedResponse> {
-  const fallback = (seed: string, mood: string | null, lang: string): ReelFeedResponse => ({
-    seed,
-    mood,
-    lang,
-    generatedAt: new Date().toISOString(),
-    count: 0,
-    items: [],
-  });
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  // Slow/dead networks must surface an error card with retry quickly —
+  // not linger as a frozen skeleton (the UI treats a throw as failure).
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
   const onOuterAbort = () => controller.abort();
   if (opts.signal) {
     if (opts.signal.aborted) controller.abort();
@@ -245,18 +239,25 @@ export async function getReelFeed(opts: {
     });
     if (!res.ok) {
       console.warn(`Reels feed responded ${res.status}`);
-      return fallback(opts.seed || 'default', opts.mood || null, opts.lang || 'tamil');
+      throw new Error(`Reels feed responded ${res.status}`);
     }
     const data = await res.json();
     if (!data || !Array.isArray(data.items)) {
-      return fallback(opts.seed || 'default', opts.mood || null, opts.lang || 'tamil');
+      throw new Error('Reels feed returned malformed data');
     }
     return data as ReelFeedResponse;
   } catch (err: any) {
-    if (err?.name !== 'AbortError' || !opts.signal?.aborted) {
-      console.warn('Reels feed unreachable:', err?.message || err);
-    }
-    return fallback(opts.seed || 'default', opts.mood || null, opts.lang || 'tamil');
+    // Caller-driven cancel (mood switch / unmount): propagate as-is — the
+    // caller's sequence guard decides whether anything surfaces.
+    if (opts.signal?.aborted) throw err;
+    console.warn('Reels feed unreachable:', err?.message || err);
+    // REAL failures must not masquerade as an empty feed: the UI shows a
+    // "Failed to load" card with retry instead of a misleading empty state.
+    throw err?.name === 'AbortError'
+      ? new Error('Reels feed timed out')
+      : err instanceof Error
+        ? err
+        : new Error(String(err));
   } finally {
     clearTimeout(timeoutId);
     if (opts.signal) opts.signal.removeEventListener('abort', onOuterAbort);

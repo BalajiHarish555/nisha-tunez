@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
-import { Ban, Heart, ListPlus, Pause, Play, RefreshCw } from 'lucide-react';
+import { Ban, Heart, ListPlus, Pause, Play, RefreshCw, WifiOff } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useSettingsStore, MUSIC_LANGUAGES } from '../hooks/useSettingsStore';
 import { usePlayerStore } from '../hooks/usePlayerStore';
@@ -76,16 +76,19 @@ const ReelCard = React.memo(function ReelCard({
       {/* Dark stage — deliberately no blurred copy of the cover (the
           artwork itself must read as crisp, not hazy). */}
       <div className="absolute inset-0 bg-black" />
-      {/* Full artwork, sharp and uncropped: square sized to clear both the
-          viewport width and the header/action-rail height. */}
+      {/* Full artwork, sharp and uncropped: sized to clear the header/rail
+          while filling most of the viewport height on wide screens — an
+          immersive feed, not a small box floating in dark canvas. */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pt-14 pb-44">
         <ArtworkImage
           src={item.albumArt}
           alt={item.title}
           fit="contain"
-          srcSetWidths={[200, 400, 800]}
-          sizes="(max-width: 640px) 94vw, 500px"
-          className="w-[min(94vw,58dvh)] aspect-square max-w-full max-h-full rounded-2xl border border-white/10 shadow-2xl"
+          retryable
+          retryLabel={t('reels_retry')}
+          srcSetWidths={[200, 400, 800, 1200]}
+          sizes="(max-width: 640px) 94vw, 78vh"
+          className="w-[min(94vw,78dvh,calc(100dvh_-_232px))] aspect-square max-w-full max-h-full rounded-2xl border border-white/10 shadow-2xl"
           iconSize="w-16 h-16"
         />
       </div>
@@ -229,6 +232,9 @@ export function ReelsPage() {
   const [mood, setMood] = useState<string | null>(null);
   const [moods, setMoods] = useState<{ id: string; label: string }[]>(DEFAULT_MOODS);
   const [loading, setLoading] = useState(true);
+  // True when the feed fetch failed outright (timeout / offline / 5xx).
+  // Distinct from `items.length === 0`, which means a legitimately empty feed.
+  const [feedError, setFeedError] = useState(false);
   const [viewH, setViewH] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -339,11 +345,17 @@ export function ReelsPage() {
         discoverySeenRef.current = new Set();
         lastActiveRef.current = null;
         switchInFlightRef.current = false;
+        setFeedError(false);
+      } catch {
+        // Superseded (newer mood/refresh) or unmounted abort — stay silent.
+        if (seq !== loadSeqRef.current || ctrl.signal.aborted) return;
+        setFeedError(true);
+        toast(t('reels_feed_error'));
       } finally {
         if (seq === loadSeqRef.current) setLoading(false);
       }
     },
-    [lang],
+    [lang, t],
   );
 
   useEffect(() => {
@@ -675,7 +687,22 @@ export function ReelsPage() {
           </div>
         )}
 
-        {!showSkeleton && items.length === 0 && (
+        {!showSkeleton && !loading && feedError && items.length === 0 && (
+          <div className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center" role="alert">
+            <WifiOff className="w-9 h-9 text-zinc-500" />
+            <p className="text-lg font-semibold text-zinc-200">{t('reels_feed_error')}</p>
+            <p className="text-sm text-zinc-400">{t('reels_feed_error_hint')}</p>
+            <button
+              onClick={() => void load(mood)}
+              className="mt-2 flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-black text-sm font-semibold hover:opacity-90 transition-opacity"
+            >
+              <RefreshCw className="w-4 h-4" />
+              {t('reels_retry')}
+            </button>
+          </div>
+        )}
+
+        {!showSkeleton && items.length === 0 && !feedError && (
           <div className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
             <p className="text-lg font-semibold text-zinc-200">{t('reels_empty')}</p>
             <p className="text-sm text-zinc-400">{t('reels_empty_hint')}</p>

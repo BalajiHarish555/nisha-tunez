@@ -271,27 +271,23 @@ export default function App() {
     }
   }, []);
 
+  // Network status: a discreet toast when connectivity drops (or returns)
+  // so a stalled feed/artwork never looks like a silent app freeze.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'BUTTON' || el.isContentEditable)) {
-        return;
-      }
-      if (e.repeat) return;
-      const st = usePlayerStore.getState();
-      if (!st.currentSong) return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        st.togglePlay();
-      } else if (e.code === 'ArrowRight' && st.duration > 0) {
-        st.setProgress(Math.min(100, ((st.currentTime + 10) / st.duration) * 100));
-      } else if (e.code === 'ArrowLeft' && st.duration > 0) {
-        st.setProgress(Math.max(0, Math.min(100, ((st.currentTime - 10) / st.duration) * 100)));
-      }
+    const goOffline = () => toast(t('net_offline'));
+    const goOnline = () => toast(t('net_online'));
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) goOffline();
+    return () => {
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [t]);
+
+  // NOTE: media keyboard shortcuts (Space / arrows) live in
+  // useKeyboardShortcuts — a second inline keydown handler here used to
+  // double-fire them (Space toggled twice = a no-op). Keep it single-sourced.
 
   useEffect(() => {
     const d = document.documentElement;

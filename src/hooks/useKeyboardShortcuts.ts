@@ -34,6 +34,7 @@ export function useKeyboardShortcuts() {
       const st = usePlayerStore.getState();
 
       if (e.code === 'Space') {
+        if (e.repeat) return; // key-hold must not machine-gun toggle
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return;
         if (!st.currentSong) return;
