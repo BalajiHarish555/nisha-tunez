@@ -73,26 +73,21 @@ const ReelCard = React.memo(function ReelCard({
 
   return (
     <div className="absolute inset-0 cursor-pointer select-none" onClick={bodyClick}>
-      {/* Blurred backdrop fills the screen; the sharp art below stays uncropped. */}
-      <ArtworkImage
-        src={item.albumArt}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover blur-2xl scale-125 brightness-[0.45]"
-        iconSize="w-20 h-20"
-      />
-      {/* Full artwork, fitted (never cropped): square sized so it clears
-          both the viewport width and the header/action-rail height. */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pt-16 pb-44">
+      {/* Dark stage — deliberately no blurred copy of the cover (the
+          artwork itself must read as crisp, not hazy). */}
+      <div className="absolute inset-0 bg-black" />
+      {/* Full artwork, sharp and uncropped: square sized to clear both the
+          viewport width and the header/action-rail height. */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pt-14 pb-44">
         <ArtworkImage
           src={item.albumArt}
           alt={item.title}
           fit="contain"
-          className="w-[min(86vw,44dvh)] aspect-square max-w-full max-h-full rounded-2xl border border-white/10 bg-black/30 shadow-2xl"
+          className="w-[min(94vw,58dvh)] aspect-square max-w-full max-h-full rounded-2xl border border-white/10 shadow-2xl"
           iconSize="w-16 h-16"
         />
       </div>
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/55" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/40" />
 
       {/* Action rail */}
       <div className="absolute right-3 bottom-40 z-10 flex flex-col items-center gap-5">
