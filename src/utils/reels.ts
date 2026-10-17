@@ -38,6 +38,9 @@ export interface ReelFeedResponse {
   seed: string;
   mood: string | null;
   lang: string;
+  /** False while a logged-in account has no taste/like/follow signals yet —
+   *  the Reels header shows a "feed is still learning" hint. */
+  personalized?: boolean;
   generatedAt: string;
   count: number;
   items: ReelFeedItem[];

@@ -214,6 +214,7 @@ export function ReelsPage() {
 
   const [items, setItems] = useState<ReelFeedItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [personalized, setPersonalized] = useState<boolean | null>(null);
   const [mood, setMood] = useState<string | null>(null);
   const [moods, setMoods] = useState<{ id: string; label: string }[]>(DEFAULT_MOODS);
   const [loading, setLoading] = useState(true);
@@ -320,6 +321,7 @@ export function ReelsPage() {
         });
         if (seq !== loadSeqRef.current) return; // stale response guard
         setItems(res.items);
+        setPersonalized(typeof res.personalized === 'boolean' ? res.personalized : null);
         setActiveIndex(0);
         impressionedRef.current = new Set();
         skippedRef.current = new Set();
@@ -622,6 +624,15 @@ export function ReelsPage() {
             >
               {t('reels_login_hint')}
             </button>
+          </div>
+        )}
+        {/* Logged in but cold: the algorithm exists but has nothing to learn
+            from yet — say exactly what unlocks the mixed feed. */}
+        {authToken && personalized === false && (
+          <div className="px-4 mt-2.5">
+            <div className="w-full rounded-full bg-emerald-400/15 border border-emerald-300/30 px-3 py-1.5 text-xs font-semibold text-emerald-200 text-center">
+              {t('reels_cold_hint')}
+            </div>
           </div>
         )}
       </div>
