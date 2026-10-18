@@ -137,7 +137,7 @@ const ReelCard = React.memo(function ReelCard({
               on the bottom/left and rounded-2xl corners keep it comfortably
               clear of the card edge; the wide right inset keeps it clear of
               the action rail pill. */}
-          <div className="absolute left-4 right-20 bottom-5 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-4 py-3.5 shadow-lg shadow-black/40 space-y-1.5">
+          <div className="absolute left-4 right-20 bottom-6 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-4 py-4 shadow-lg shadow-black/40 space-y-1.5">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
@@ -713,7 +713,7 @@ export function ReelsPage() {
       style={{ height: viewH ? `${viewH}px` : '100dvh' }}
     >
       {/* Header + mood chips */}
-      <div ref={headerRef} className="absolute top-0 inset-x-0 z-20 bg-gradient-to-b from-black/85 via-black/45 to-transparent pt-3 pb-5">
+      <div ref={headerRef} className="absolute top-0 inset-x-0 z-20 bg-gradient-to-b from-black/85 via-black/45 to-transparent pt-5 pb-5">
         <div className="flex items-center justify-between px-4 gap-3">
           <h1 className="text-lg font-bold tracking-tight">{t('reels_title')}</h1>
           <button
