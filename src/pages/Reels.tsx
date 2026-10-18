@@ -137,7 +137,7 @@ const ReelCard = React.memo(function ReelCard({
               on the bottom/left and rounded-2xl corners keep it comfortably
               clear of the card edge; the wide right inset keeps it clear of
               the action rail pill. */}
-          <div className="absolute left-4 right-20 bottom-4 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-4 py-3.5 shadow-lg shadow-black/40 space-y-1.5">
+          <div className="absolute left-4 right-20 bottom-5 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-4 py-3.5 shadow-lg shadow-black/40 space-y-1.5">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
@@ -187,7 +187,7 @@ const ReelCard = React.memo(function ReelCard({
               tooltip; liked/queued stay lit with an accent glow.
               pointer-events-auto re-enables hit-testing under the
               pointer-events-none centering layer. */}
-          <div className="pointer-events-auto absolute right-2 bottom-32 z-10 flex flex-col gap-3 rounded-full bg-black/50 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
+          <div className="pointer-events-auto absolute right-2 bottom-32 z-10 flex flex-col gap-3 rounded-full bg-black/40 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
             <button
               onClick={() => onLike(item)}
               aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
@@ -734,13 +734,13 @@ export function ReelsPage() {
             onClick={() => setMood(null)}
             aria-pressed={mood === null}
             className={cn(
-              'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
-              mood === null
-                ? 'bg-primary text-black border-primary shadow-lg shadow-primary/20 scale-[1.03]'
-                : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
-            )}
-          >
-            {t('reels_mood_all')}
+                'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
+                mood === null
+                  ? 'bg-primary text-black border-primary shadow-[0_0_16px_color-mix(in_srgb,var(--accent)_50%,transparent)] scale-[1.03]'
+                  : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
+              )}
+            >
+              {t('reels_mood_all')}
           </button>
           {moods.map((m) => (
             <button
@@ -750,7 +750,7 @@ export function ReelsPage() {
               className={cn(
                 'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
                 mood === m.id
-                  ? 'bg-primary text-black border-primary shadow-lg shadow-primary/20 scale-[1.03]'
+                  ? 'bg-primary text-black border-primary shadow-[0_0_16px_color-mix(in_srgb,var(--accent)_50%,transparent)] scale-[1.03]'
                   : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
               )}
             >
