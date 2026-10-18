@@ -49,6 +49,9 @@ interface ReelCardProps {
   /** Only badge discoveries when the feed actually mixes buckets — a fresh
    *  user's all-discovery feed would otherwise stamp every card. */
   showDiscoveryBadge?: boolean;
+  /** Caps the card width (px) so it stays square while clearing the taller
+   *  floating header stack; 0 falls back to the pure-CSS cap. */
+  cardCap?: number;
 }
 
 const ReelCard = React.memo(function ReelCard({
@@ -58,6 +61,7 @@ const ReelCard = React.memo(function ReelCard({
   onHide,
   onQueue,
   showDiscoveryBadge = false,
+  cardCap = 0,
 }: ReelCardProps) {
   const t = useT();
   const liked = useLibraryStore((s) => s.likedIds.includes(item.id));
@@ -66,6 +70,28 @@ const ReelCard = React.memo(function ReelCard({
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const meta = availabilityMeta(item.availability);
   const isCurrent = currentId === item.id;
+
+  // Cinematic idle: fade the center control when the user stops interacting
+  // (any pointer/key activity brings it back). Keeps the artwork clean.
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wake = () => {
+      setIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), 3500);
+    };
+    wake();
+    window.addEventListener('pointermove', wake, { passive: true });
+    window.addEventListener('pointerdown', wake, { passive: true });
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
 
   const bodyClick = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -83,8 +109,11 @@ const ReelCard = React.memo(function ReelCard({
       {/* Card + caption: the card centers in the content area (header clears
           on top, mini-player/nav below) and the track meta rides INSIDE it
           as a floating glass overlay — short-form reel style. */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pt-20 pb-10">
-        <div className="relative w-[min(94vw,78dvh,calc(100dvh_-_120px))] aspect-square max-w-full max-h-full">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pt-32 pb-10">
+        <div
+          style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
+          className="relative w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full"
+        >
           <ArtworkImage
             src={item.albumArt}
             alt={item.title}
@@ -96,9 +125,11 @@ const ReelCard = React.memo(function ReelCard({
             className="w-full h-full rounded-2xl border border-white/10 shadow-2xl"
             iconSize="w-16 h-16"
           />
-          {/* Glassmorphism caption pinned inside the card bottom. The right
-              inset keeps it clear of the action rail on narrow screens. */}
-          <div className="absolute left-2 right-16 bottom-2 rounded-xl bg-black/55 backdrop-blur-md border border-white/10 px-3 py-2.5 shadow-lg shadow-black/40 space-y-1.5">
+          {/* Glassmorphism caption pinned inside the card bottom. The bottom
+              inset and rounded-2xl corners keep it from feeling cramped
+              against the card edge; the wide right inset keeps it clear of
+              the action rail pill. */}
+          <div className="absolute left-3 right-20 bottom-3 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-3.5 py-3 shadow-lg shadow-black/40 space-y-1.5">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
@@ -143,69 +174,78 @@ const ReelCard = React.memo(function ReelCard({
               </p>
             )}
           </div>
+          {/* Action rail — a glass pill INSIDE the card so it stays anchored
+              to the artwork at every viewport (it used to float detached in
+              the negative space on wide screens, and clip on tiny ones).
+              Hover shows a label tooltip; liked/queued stay lit with an
+              accent glow. pointer-events-auto re-enables hit-testing under
+              the pointer-events-none centering layer. */}
+          <div className="pointer-events-auto absolute right-2 bottom-32 z-10 flex flex-col items-center gap-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/10 p-1.5 shadow-lg shadow-black/40">
+            <button
+              onClick={() => onLike(item)}
+              aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
+              aria-pressed={liked}
+              title={t(liked ? 'reels_unlike' : 'reels_like')}
+              className={cn(
+                'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95',
+                liked
+                  ? 'bg-primary/90 border-primary text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent)_55%,transparent)]'
+                  : 'bg-black/45 border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]',
+              )}
+            >
+              <Heart className={cn('w-6 h-6', liked && 'fill-current')} />
+              <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+                {t(liked ? 'reels_unlike' : 'reels_like')}
+              </span>
+            </button>
+            <button
+              onClick={() => onHide(item)}
+              aria-label={t('reels_not_interested')}
+              title={t('reels_not_interested')}
+              className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)] hover:scale-110 transition-all active:scale-95"
+            >
+              <Ban className="w-6 h-6" />
+              <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+                {t('reels_not_interested')}
+              </span>
+            </button>
+            <button
+              onClick={() => onQueue(item)}
+              aria-label={t(queued ? 'reels_in_queue' : 'reels_add_queue')}
+              aria-pressed={queued}
+              title={t(queued ? 'reels_in_queue' : 'reels_add_queue')}
+              className={cn(
+                'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95',
+                queued
+                  ? 'bg-primary/90 border-primary text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent)_55%,transparent)]'
+                  : 'bg-black/45 border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]',
+              )}
+            >
+              {queued ? <Check className="w-6 h-6" /> : <ListPlus className="w-6 h-6" />}
+              <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+                {t(queued ? 'reels_in_queue' : 'reels_add_queue')}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Action rail — inside a floating glass pill so the stack stays
-          visually anchored when the artwork scales across viewports. Hover
-          on desktop shows a quick label tooltip; toggled states (liked /
-          queued) stay lit with an accent glow. */}
-      <div className="absolute right-3 bottom-40 z-10 flex flex-col items-center gap-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/10 p-1.5 shadow-lg shadow-black/40">
-        <button
-          onClick={() => onLike(item)}
-          aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
-          aria-pressed={liked}
-          title={t(liked ? 'reels_unlike' : 'reels_like')}
-          className={cn(
-            'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95',
-            liked
-              ? 'bg-primary/90 border-primary text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent)_55%,transparent)]'
-              : 'bg-black/45 border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]',
-          )}
-        >
-          <Heart className={cn('w-6 h-6', liked && 'fill-current')} />
-          <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
-            {t(liked ? 'reels_unlike' : 'reels_like')}
-          </span>
-        </button>
-        <button
-          onClick={() => onHide(item)}
-          aria-label={t('reels_not_interested')}
-          title={t('reels_not_interested')}
-          className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)] hover:scale-110 transition-all active:scale-95"
-        >
-          <Ban className="w-6 h-6" />
-          <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
-            {t('reels_not_interested')}
-          </span>
-        </button>
-        <button
-          onClick={() => onQueue(item)}
-          aria-label={t(queued ? 'reels_in_queue' : 'reels_add_queue')}
-          aria-pressed={queued}
-          title={t(queued ? 'reels_in_queue' : 'reels_add_queue')}
-          className={cn(
-            'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95',
-            queued
-              ? 'bg-primary/90 border-primary text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent)_55%,transparent)]'
-              : 'bg-black/45 border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]',
-          )}
-        >
-          {queued ? <Check className="w-6 h-6" /> : <ListPlus className="w-6 h-6" />}
-          <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
-            {t(queued ? 'reels_in_queue' : 'reels_add_queue')}
-          </span>
-        </button>
-      </div>
-
-      {/* Center play/pause (only honest states — never a dead button) */}
-      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-10 flex justify-center pointer-events-none">
+      {/* Center play/pause (only honest states — never a dead button). Fades
+          out after a moment of inactivity so the artwork stays cinematic —
+          any pointer/key activity (or hover) brings it back with a scale. */}
+      <div
+        className={cn(
+          'absolute inset-x-0 top-1/2 -translate-y-1/2 z-10 flex justify-center pointer-events-none transition-opacity duration-500',
+          idle && 'opacity-0',
+        )}
+      >
         {meta.canPlay ? (
           <button
             onClick={() => onPlay(item)}
             aria-label={t(isCurrent && isPlaying ? 'reels_pause' : 'reels_play')}
             className={cn(
-              'pointer-events-auto w-20 h-20 rounded-full flex items-center justify-center border transition-all active:scale-95 backdrop-blur-md',
+              'pointer-events-auto hover:scale-110 w-20 h-20 rounded-full flex items-center justify-center border transition-all active:scale-95 backdrop-blur-md',
+              idle && 'pointer-events-none',
               isCurrent && isPlaying
                 ? 'bg-white/25 border-white/50 text-white'
                 : 'bg-black/50 border-white/30 text-white hover:bg-black/70',
@@ -218,7 +258,7 @@ const ReelCard = React.memo(function ReelCard({
             )}
           </button>
         ) : (
-          <div className="pointer-events-auto px-4 py-2 rounded-full bg-black/65 border border-white/25 text-sm font-semibold text-zinc-300 backdrop-blur-md">
+          <div className={cn('pointer-events-auto px-4 py-2 rounded-full bg-black/65 border border-white/25 text-sm font-semibold text-zinc-300 backdrop-blur-md', idle && 'pointer-events-none')}>
             {t('reels_badge_unavailable')}
           </div>
         )}
@@ -630,6 +670,11 @@ export function ReelsPage() {
 
   const activeItem = items[activeIndex];
   const showSkeleton = loading && items.length === 0;
+  // The floating header stack (title + mood chips + optional hint) crowds the
+  // card top, so the card clears it via pt-32. Cap the card width to the exact
+  // remaining viewport height (viewH − 168px of padding) so it stays square
+  // even when the mini-player footer shrinks the scroller.
+  const cardCap = viewH ? Math.max(280, viewH - 168) : 0;
   // Mixed bucket feeds make the gem badge informative; a fresh user's
   // entirely-discovery feed would turn it into wallpaper, so skip it there.
   const mixedBuckets = useMemo(
@@ -787,6 +832,7 @@ export function ReelsPage() {
                 onHide={onHide}
                 onQueue={onQueue}
                 showDiscoveryBadge={mixedBuckets}
+                cardCap={cardCap}
               />
             ) : (
               <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-black to-zinc-900" />
