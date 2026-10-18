@@ -146,10 +146,11 @@ const ReelCard = React.memo(function ReelCard({
         </div>
       </div>
 
-      {/* Action rail — hover on desktop shows a quick label tooltip; touch
-          keeps the aria-labels. Hover lights the accent; toggled states
-          (liked / queued) stay lit with an accent glow. */}
-      <div className="absolute right-3 bottom-40 z-10 flex flex-col items-center gap-5">
+      {/* Action rail — inside a floating glass pill so the stack stays
+          visually anchored when the artwork scales across viewports. Hover
+          on desktop shows a quick label tooltip; toggled states (liked /
+          queued) stay lit with an accent glow. */}
+      <div className="absolute right-3 bottom-40 z-10 flex flex-col items-center gap-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/10 p-1.5 shadow-lg shadow-black/40">
         <button
           onClick={() => onLike(item)}
           aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
@@ -258,6 +259,10 @@ export function ReelsPage() {
   const eventQueueRef = useRef<ReelQueuedEvent[]>([]);
   const userPlayedRef = useRef(false);
   const switchInFlightRef = useRef(false);
+  // The feed-song the continuous effect LAST asked the player to load —
+  // lets the sync effect tell "our own switch resolving" apart from a
+  // genuine player-driven advance (finished track / mini-player next).
+  const issuedIdRef = useRef<string | null>(null);
   const discoverySeenRef = useRef<Set<string>>(new Set());
 
   // Exact full-screen height: the visible height of the surrounding <main>,
@@ -466,6 +471,7 @@ export function ReelsPage() {
     const inFlight = st.isLoadingAudio && switchInFlightRef.current;
     if (!st.isPlaying && !inFlight) return; // paused or idle — don't hijack
     switchInFlightRef.current = true;
+    issuedIdRef.current = item.id;
     st.setQueue(feedSongs(items, mood));
     void st.setCurrentSong(reelItemToSong(item, mood));
     queueEvent({ trackId: item.id, eventType: 'play', feedId: item.feedId, mood: mood || undefined, dwellMs: 0, title: item.title, artist: item.artist, discovery: item.discovery === true });
@@ -515,6 +521,39 @@ export function ReelsPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [activeIndex, items.length, scrollToIndex]);
 
+  // Follow-session: once ANY feed song is actually playing here (card tap,
+  // Space, mini-player resume after reload), swipes and track-finishes move
+  // the music with the reel. Outside-the-feed playback never sets this, and
+  // the effect below double-checks the song belongs to this feed anyway.
+  const currentSongId = usePlayerStore((s) => s.currentSong?.id);
+  const isPlayingNow = usePlayerStore((s) => s.isPlaying);
+  useEffect(() => {
+    if (!isPlayingNow || !currentSongId) return;
+    if (items.some((x) => x.id === currentSongId)) userPlayedRef.current = true;
+  }, [isPlayingNow, currentSongId, items]);
+
+  // A swipe-issued load has landed (or playback moved on): release the
+  // in-flight latch so player-driven advances become visible to the sync
+  // effect below. Without this the latch would stick — nothing else in the
+  // continuous effect re-runs on song change.
+  useEffect(() => {
+    if (switchInFlightRef.current && issuedIdRef.current && currentSongId === issuedIdRef.current) {
+      switchInFlightRef.current = false;
+    }
+  }, [currentSongId]);
+
+  // Player-driven advance (reel finished -> player auto-next, or
+  // mini-player next/prev inside the feed queue): keep the VISIBLE card
+  // glued to the song that is actually sounding. switchInFlight guards the
+  // opposite direction: during a swipe, activeIndex moves BEFORE the new
+  // song resolves — without it this effect would scroll back mid-load.
+  useEffect(() => {
+    if (!userPlayedRef.current || !currentSongId || switchInFlightRef.current) return;
+    const idx = items.findIndex((x) => x.id === currentSongId);
+    if (idx < 0 || idx === activeIndex) return;
+    scrollToIndex(idx);
+  }, [currentSongId, items, activeIndex, scrollToIndex]);
+
   const onPlay = useCallback(
     (item: ReelFeedItem) => {
       const meta = availabilityMeta(item.availability);
@@ -523,11 +562,13 @@ export function ReelsPage() {
         return;
       }
       const st = usePlayerStore.getState();
+      // Intent recorded BEFORE the toggle fast-path: resuming the same song
+      // inside Reels (restored session) must still make swipes follow.
+      userPlayedRef.current = true;
       if (st.currentSong?.id === item.id) {
         st.togglePlay();
         return;
       }
-      userPlayedRef.current = true;
       void st.playSong(reelItemToSong(item, mood), feedSongs(items, mood), false);
       queueEvent({ trackId: item.id, eventType: 'play', feedId: item.feedId, mood: mood || undefined, dwellMs: 0, title: item.title, artist: item.artist, discovery: item.discovery === true });
       countDiscovery(item);
@@ -734,7 +775,7 @@ export function ReelsPage() {
           <section
             key={item.feedId}
             data-reel-index={i}
-            className="relative w-full snap-start reel-enter"
+            className="relative w-full snap-start snap-stop-always reel-enter"
             style={{ height: viewH ? `${viewH}px` : '100dvh' }}
             aria-label={`${item.title} — ${item.artist}`}
           >
