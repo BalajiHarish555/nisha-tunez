@@ -1,7 +1,10 @@
 /* Yazh Isai service worker — app shell + artwork caching.
  * API calls (/api/*) and audio streams always go to network: cached
- * stream URLs expire and cached API data goes stale fast. */
-const SHELL_CACHE = 'yazh-shell-v2';
+ * stream URLs expire and cached API data goes stale fast.
+ * v3: bump forces every client through a clean install/activate cycle so
+ * stale shell caches from earlier deploys are purged (activate deletes
+ * every cache not in the current list). */
+const SHELL_CACHE = 'yazh-shell-v3';
 const IMAGE_CACHE = 'yazh-images-v1';
 const AUDIO_CACHE = 'yazh-audio-v1';
 const MAX_IMAGES = 120;
