@@ -52,6 +52,10 @@ interface ReelCardProps {
   /** Caps the card width (px) so it stays square while clearing the taller
    *  floating header stack; 0 falls back to the pure-CSS cap. */
   cardCap?: number;
+  /** Top padding for the card stage — tracks the measured header stack
+   *  (title + mood chips + optional hint banner) so the banner never sits
+   *  flush against the card's top edge. */
+  topPad?: number;
 }
 
 const ReelCard = React.memo(function ReelCard({
@@ -62,6 +66,7 @@ const ReelCard = React.memo(function ReelCard({
   onQueue,
   showDiscoveryBadge = false,
   cardCap = 0,
+  topPad = 128,
 }: ReelCardProps) {
   const t = useT();
   const liked = useLibraryStore((s) => s.likedIds.includes(item.id));
@@ -109,7 +114,10 @@ const ReelCard = React.memo(function ReelCard({
       {/* Card + caption: the card centers in the content area (header clears
           on top, mini-player/nav below) and the track meta rides INSIDE it
           as a floating glass overlay — short-form reel style. */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pt-32 pb-10">
+      <div
+        style={{ paddingTop: topPad }}
+        className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pb-10"
+      >
         <div
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
           className="relative w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full"
@@ -125,11 +133,11 @@ const ReelCard = React.memo(function ReelCard({
             className="w-full h-full rounded-2xl border border-white/10 shadow-2xl"
             iconSize="w-16 h-16"
           />
-          {/* Glassmorphism caption pinned inside the card bottom. The bottom
-              inset and rounded-2xl corners keep it from feeling cramped
-              against the card edge; the wide right inset keeps it clear of
+          {/* Glassmorphism caption pinned inside the card. A generous inset
+              on the bottom/left and rounded-2xl corners keep it comfortably
+              clear of the card edge; the wide right inset keeps it clear of
               the action rail pill. */}
-          <div className="absolute left-3 right-20 bottom-3 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-3.5 py-3 shadow-lg shadow-black/40 space-y-1.5">
+          <div className="absolute left-4 right-20 bottom-4 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-4 py-3.5 shadow-lg shadow-black/40 space-y-1.5">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
@@ -174,13 +182,12 @@ const ReelCard = React.memo(function ReelCard({
               </p>
             )}
           </div>
-          {/* Action rail — a glass pill INSIDE the card so it stays anchored
-              to the artwork at every viewport (it used to float detached in
-              the negative space on wide screens, and clip on tiny ones).
-              Hover shows a label tooltip; liked/queued stay lit with an
-              accent glow. pointer-events-auto re-enables hit-testing under
-              the pointer-events-none centering layer. */}
-          <div className="pointer-events-auto absolute right-2 bottom-32 z-10 flex flex-col items-center gap-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/10 p-1.5 shadow-lg shadow-black/40">
+          {/* Action rail — a frosted glass pill INSIDE the card so it stays
+              anchored to the artwork at every viewport. Hover shows a label
+              tooltip; liked/queued stay lit with an accent glow.
+              pointer-events-auto re-enables hit-testing under the
+              pointer-events-none centering layer. */}
+          <div className="pointer-events-auto absolute right-2 bottom-32 z-10 flex flex-col gap-3 rounded-full bg-black/50 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
             <button
               onClick={() => onLike(item)}
               aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
@@ -271,6 +278,7 @@ export function ReelsPage() {
   const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
 
   const selectedLanguages = useSettingsStore((s) => s.selectedLanguages);
   const lang = useMemo(() => {
@@ -288,6 +296,7 @@ export function ReelsPage() {
   // Distinct from `items.length === 0`, which means a legitimately empty feed.
   const [feedError, setFeedError] = useState(false);
   const [viewH, setViewH] = useState(0);
+  const [headerH, setHeaderH] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const seedRef = useRef(nextSeed());
@@ -315,6 +324,20 @@ export function ReelsPage() {
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(main);
+    return () => ro.disconnect();
+  }, []);
+
+  // The floating header stack (title + mood chips + optional hint banner)
+  // grows and shrinks with auth state and viewport — measure it so the card
+  // keeps a real gap below it instead of a fixed padding that the banner can
+  // outgrow and sit flush against the artwork.
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const apply = () => setHeaderH(el.offsetHeight);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
@@ -670,11 +693,12 @@ export function ReelsPage() {
 
   const activeItem = items[activeIndex];
   const showSkeleton = loading && items.length === 0;
-  // The floating header stack (title + mood chips + optional hint) crowds the
-  // card top, so the card clears it via pt-32. Cap the card width to the exact
-  // remaining viewport height (viewH − 168px of padding) so it stays square
-  // even when the mini-player footer shrinks the scroller.
-  const cardCap = viewH ? Math.max(280, viewH - 168) : 0;
+  // Keep a real gap between the measured header stack and the card top — the
+  // optional hint banner (login / cold-start) otherwise ends up flush against
+  // the artwork. Cap the card width to the exact remaining viewport height so
+  // it stays square even when the mini-player footer shrinks the scroller.
+  const topPad = headerH ? Math.max(128, headerH + 16) : 128;
+  const cardCap = viewH ? Math.max(280, viewH - (topPad + 40)) : 0;
   // Mixed bucket feeds make the gem badge informative; a fresh user's
   // entirely-discovery feed would turn it into wallpaper, so skip it there.
   const mixedBuckets = useMemo(
@@ -689,7 +713,7 @@ export function ReelsPage() {
       style={{ height: viewH ? `${viewH}px` : '100dvh' }}
     >
       {/* Header + mood chips */}
-      <div className="absolute top-0 inset-x-0 z-20 bg-gradient-to-b from-black/85 via-black/45 to-transparent pt-3 pb-5">
+      <div ref={headerRef} className="absolute top-0 inset-x-0 z-20 bg-gradient-to-b from-black/85 via-black/45 to-transparent pt-3 pb-5">
         <div className="flex items-center justify-between px-4 gap-3">
           <h1 className="text-lg font-bold tracking-tight">{t('reels_title')}</h1>
           <button
@@ -833,6 +857,7 @@ export function ReelsPage() {
                 onQueue={onQueue}
                 showDiscoveryBadge={mixedBuckets}
                 cardCap={cardCap}
+                topPad={topPad}
               />
             ) : (
               <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-black to-zinc-900" />
