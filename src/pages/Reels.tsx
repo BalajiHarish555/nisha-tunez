@@ -122,7 +122,7 @@ const ReelCard = React.memo(function ReelCard({
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
           className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-zinc-900 pb-3"
         >
-          <div className="relative flex-grow flex items-center justify-center p-4 min-h-0">
+          <div className="relative flex-grow flex items-center justify-center min-h-0">
             <ArtworkImage
               src={item.albumArt}
               alt={item.title}
@@ -239,7 +239,7 @@ const ReelCard = React.memo(function ReelCard({
           any pointer/key activity (or hover) brings it back with a scale. */}
       <div
         className={cn(
-          'absolute inset-x-0 top-1/2 -translate-y-1/2 z-10 flex justify-center pointer-events-none transition-opacity duration-500',
+          'absolute inset-0 z-10 flex items-center justify-center pointer-events-none transition-opacity duration-500',
           idle && 'opacity-0',
         )}
       >
