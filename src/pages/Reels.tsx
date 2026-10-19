@@ -120,8 +120,19 @@ const ReelCard = React.memo(function ReelCard({
       >
         <div
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
-          className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-zinc-900 pb-3"
+          className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl pb-3"
         >
+          {/* Ambient blurred artwork backdrop for glassmorphism. */}
+          <div className="absolute inset-0 -z-10">
+            <ArtworkImage
+              src={item.albumArt}
+              alt=""
+              fit="cover"
+              className="w-full h-full object-cover scale-125 blur-2xl opacity-60"
+              iconSize="w-16 h-16"
+            />
+            <div className="absolute inset-0 bg-black/40" />
+          </div>
           <div className="relative flex-grow flex items-center justify-center min-h-0">
             <ArtworkImage
               src={item.albumArt}
@@ -136,7 +147,7 @@ const ReelCard = React.memo(function ReelCard({
             />
           </div>
           {/* Glassmorphism caption stacked below the artwork. */}
-          <div className="p-4 bg-zinc-900 backdrop-blur-md space-y-1.5 rounded-2xl">
+          <div className="p-4 bg-zinc-950/70 backdrop-blur-md space-y-1.5 rounded-2xl">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
@@ -184,7 +195,7 @@ const ReelCard = React.memo(function ReelCard({
           {/* Action rail — frosted glass pill docked on the right edge of the
               artwork. pointer-events-auto re-enables hit-testing under the
               pointer-events-none centering layer. */}
-          <div className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 rounded-full bg-black/50 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
+          <div className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 rounded-full bg-white/10 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
             <button
               onClick={() => onLike(item)}
               aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
