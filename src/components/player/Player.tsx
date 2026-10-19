@@ -10,6 +10,7 @@ import { QueueDrawer } from './QueueDrawer';
 import { toast } from '../../hooks/useToastStore';
 import { useT } from '../../i18n/useT';
 import { coverFor } from '../../utils/artwork';
+import { cn } from '../../utils/cn';
 import { resolvePlayableUrl, isCastAvailable } from '../../hooks/usePlayerStore';
 
 function formatTime(seconds: number): string {
@@ -77,7 +78,7 @@ function WavyPlayButton({
 }
 
 export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
-  const { currentSong, isPlaying, isLoadingAudio, togglePlay, nextSong, prevSong, progress } = usePlayerStore();
+  const { currentSong, isPlaying, isLoadingAudio, togglePlay, nextSong, prevSong, progress, shuffle, repeat, volume, toggleShuffle, toggleRepeat, setVolume } = usePlayerStore();
   const touchX = useRef<number | null>(null);
   const t = useT();
 
@@ -109,8 +110,15 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
       role="button"
       tabIndex={0}
       aria-label={`${currentSong?.title || 'Now playing'} — ${t('player_now_playing')}. Press to expand player.`}
-      className="mx-3 md:mx-6 mb-2 rounded-[28px] bg-surface/90 backdrop-blur-xl border border-border/50 shadow-2xl cursor-pointer focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none"
+      className="mx-3 md:mx-6 mb-2 rounded-[28px] bg-surface/90 backdrop-blur-xl border border-border/50 shadow-2xl cursor-pointer focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none overflow-hidden"
     >
+      {/* Thin progress bar along the top edge */}
+      <div className="h-0.5 w-full bg-white/10">
+        <div
+          className="h-full bg-primary transition-[width] duration-300 ease-linear"
+          style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+        />
+      </div>
       <div className="flex items-center gap-3 p-2.5">
         {/* Circular artwork with progress ring */}
         <div className="relative w-12 h-12 flex-shrink-0" aria-hidden>
@@ -150,6 +158,15 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
         {/* Compact controls */}
         <div className="flex items-center gap-0.5 flex-shrink-0">
           <button
+            onClick={(e) => { e.stopPropagation(); toggleShuffle(); }}
+            title="Shuffle"
+            aria-label="Toggle shuffle"
+            aria-pressed={shuffle}
+            className={cn('p-2 rounded-full transition-all active:scale-95 flex items-center justify-center', shuffle ? 'text-primary bg-white/10' : 'text-secondary hover:text-primary hover:bg-white/10')}
+          >
+            <Shuffle className="w-4 h-4" />
+          </button>
+          <button
             onClick={(e) => { e.stopPropagation(); prevSong(); }}
             title="Previous"
             aria-label="Previous track"
@@ -177,6 +194,34 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
           >
             <SkipForward className="w-5 h-5 fill-current" />
           </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); toggleRepeat(); }}
+            title="Repeat"
+            aria-label="Toggle repeat"
+            className={cn('p-2 rounded-full transition-all active:scale-95 flex items-center justify-center relative', repeat !== 'off' ? 'text-primary bg-white/10' : 'text-secondary hover:text-primary hover:bg-white/10')}
+          >
+            <Repeat className="w-4 h-4" />
+            {repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); setVolume(volume > 0 ? 0 : 0.8); }}
+            title="Volume"
+            aria-label="Toggle mute"
+            className="hidden sm:flex p-2 rounded-full text-secondary hover:text-primary hover:bg-white/10 active:scale-95 transition-all items-center justify-center"
+          >
+            {volume > 0 ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={volume}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => setVolume(Number(e.target.value))}
+            className="hidden md:block w-16 h-1 accent-primary cursor-pointer"
+            aria-label="Volume"
+          />
         </div>
       </div>
     </div>

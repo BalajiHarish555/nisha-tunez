@@ -653,8 +653,9 @@ export function ReelsPage() {
         discovery: item.discovery === true,
       });
       if (!wasLiked) countDiscovery(item);
+      toast(wasLiked ? t('reels_unliked') : t('reels_liked'));
     },
-    [mood, queueEvent, countDiscovery],
+    [mood, queueEvent, countDiscovery, t],
   );
 
   const onHide = useCallback(
@@ -687,6 +688,7 @@ export function ReelsPage() {
       usePlayerStore.getState().addToQueue(reelItemToSong(item, mood));
       queueEvent({ trackId: item.id, eventType: 'queue', feedId: item.feedId, mood: mood || undefined, title: item.title, artist: item.artist, discovery: item.discovery === true });
       countDiscovery(item);
+      toast(t('reels_in_queue'));
     },
     [mood, queueEvent, countDiscovery, t],
   );
