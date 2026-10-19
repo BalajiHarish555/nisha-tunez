@@ -84,7 +84,7 @@ const ReelCard = React.memo(function ReelCard({
     const wake = () => {
       setIdle(false);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setIdle(true), 3500);
+      timer = window.setTimeout(() => setIdle(true), 6000);
     };
     wake();
     window.addEventListener('pointermove', wake, { passive: true });
@@ -239,7 +239,7 @@ const ReelCard = React.memo(function ReelCard({
           any pointer/key activity (or hover) brings it back with a scale. */}
       <div
         className={cn(
-          'absolute inset-0 z-10 flex items-center justify-center pointer-events-none transition-opacity duration-500',
+          'absolute inset-0 z-10 flex items-center justify-center pointer-events-none transition-opacity duration-700',
           idle && 'opacity-0',
         )}
       >
@@ -324,14 +324,17 @@ export function ReelsPage() {
     return () => ro.disconnect();
   }, []);
 
-  // The floating header stack (title + mood chips + optional hint banner)
-  // grows and shrinks with auth state and viewport — measure it so the card
-  // keeps a real gap below it instead of a fixed padding that the banner can
-  // outgrow and sit flush against the artwork.
   useLayoutEffect(() => {
     const el = headerRef.current;
     if (!el) return;
-    const apply = () => setHeaderH(el.offsetHeight);
+    let last = -Infinity;
+    const apply = () => {
+      const h = el.offsetHeight;
+      if (Math.abs(h - last) > 4) {
+        last = h;
+        setHeaderH(h);
+      }
+    };
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(el);
