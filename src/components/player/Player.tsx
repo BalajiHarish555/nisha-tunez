@@ -156,7 +156,9 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-3 p-2.5">
+      <div className="grid grid-cols-3 items-center gap-2 p-2.5">
+        {/* Left: artwork + track info */}
+        <div className="flex items-center gap-3 min-w-0">
         {/* Circular artwork with progress ring */}
         <div className="relative w-12 h-12 flex-shrink-0" aria-hidden>
           <svg viewBox="0 0 48 48" className="absolute inset-0 w-full h-full -rotate-90">
@@ -191,9 +193,10 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
           </div>
           <div className="text-zinc-400 text-xs truncate">{formatArtist(currentSong.artist)}</div>
         </div>
+        </div>
 
-        {/* Compact controls */}
-        <div className="flex items-center gap-0.5 flex-shrink-0">
+        {/* Center: playback controls */}
+        <div className="flex items-center justify-center gap-0.5">
           <button
             onClick={(e) => { e.stopPropagation(); toggleShuffle(); }}
             title="Shuffle"
@@ -240,7 +243,10 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
             <Repeat className="w-4 h-4" />
             {repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
           </button>
-          <button
+          </div>
+          {/* Right: volume controls */}
+          <div className="flex items-center justify-end gap-1">
+            <button
             onClick={(e) => { e.stopPropagation(); setVolume(volume > 0 ? 0 : 0.8); }}
             title="Volume"
             aria-label="Toggle mute"
