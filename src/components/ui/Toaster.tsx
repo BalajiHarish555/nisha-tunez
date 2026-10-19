@@ -21,6 +21,14 @@ export const Toaster: React.FC = () => {
             <span className="text-xs font-medium text-zinc-100 whitespace-nowrap overflow-hidden text-ellipsis">
               {t.message}
             </span>
+            {t.action && (
+              <button
+                onClick={() => { t.action!.onClick(); useToastStore.getState().dismiss(t.id); }}
+                className="ml-1 text-xs font-bold text-primary hover:text-white transition-colors"
+              >
+                {t.action.label}
+              </button>
+            )}
           </motion.div>
         ))}
       </AnimatePresence>

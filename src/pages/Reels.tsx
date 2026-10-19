@@ -129,14 +129,14 @@ const ReelCard = React.memo(function ReelCard({
               fit="contain"
               retryable
               retryLabel={t('reels_retry')}
-              srcSetWidths={[200, 400, 800, 1200]}
+              srcSetWidths={[400, 800]}
               sizes="(max-width: 640px) 94vw, 78vh"
               className="max-h-full max-w-full object-cover rounded-lg"
               iconSize="w-16 h-16"
             />
           </div>
           {/* Glassmorphism caption stacked below the artwork. */}
-          <div className="p-4 bg-zinc-900 space-y-1.5">
+          <div className="p-4 bg-zinc-900 backdrop-blur-md space-y-1.5 rounded-2xl">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
@@ -248,7 +248,7 @@ const ReelCard = React.memo(function ReelCard({
             onClick={() => onPlay(item)}
             aria-label={t(isCurrent && isPlaying ? 'reels_pause' : 'reels_play')}
             className={cn(
-              'pointer-events-auto hover:scale-110 w-20 h-20 rounded-full flex items-center justify-center border transition-all active:scale-95 backdrop-blur-md',
+              'pointer-events-auto hover:scale-110 w-20 h-20 rounded-full flex items-center justify-center border transition-all active:scale-95 backdrop-blur-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
               idle && 'pointer-events-none',
               isCurrent && isPlaying
                 ? 'bg-white/25 border-white/50 text-white'
@@ -657,6 +657,11 @@ export function ReelsPage() {
 
   const onHide = useCallback(
     (item: ReelFeedItem) => {
+      const idx = items.findIndex((x) => x.feedId === item.feedId);
+      const next = items.filter((x) => x.feedId !== item.feedId);
+      setItems(next);
+      if (idx === activeIndex) setActiveIndex(Math.min(activeIndex, Math.max(0, next.length - 1)));
+      else if (idx >= 0 && idx < activeIndex) setActiveIndex(activeIndex - 1);
       queueEvent({
         trackId: item.id,
         eventType: 'not_interested',
@@ -666,12 +671,24 @@ export function ReelsPage() {
         artist: item.artist,
         discovery: item.discovery === true,
       });
-      const idx = items.findIndex((x) => x.feedId === item.feedId);
-      const next = items.filter((x) => x.feedId !== item.feedId);
-      setItems(next);
-      if (idx === activeIndex) setActiveIndex(Math.min(activeIndex, Math.max(0, next.length - 1)));
-      else if (idx >= 0 && idx < activeIndex) setActiveIndex(activeIndex - 1);
-      toast(t('reels_hidden'));
+      const restore = () => {
+        setItems((prev) => {
+          if (prev.some((x) => x.feedId === item.feedId)) return prev;
+          const out = [...prev];
+          out.splice(Math.min(idx, out.length), 0, item);
+          return out;
+        });
+        queueEvent({
+          trackId: item.id,
+          eventType: 'undo_not_interested',
+          feedId: item.feedId,
+          mood: mood || undefined,
+          title: item.title,
+          artist: item.artist,
+          discovery: item.discovery === true,
+        });
+      };
+      toast(t('reels_hidden'), { label: t('reels_undo'), onClick: restore });
     },
     [items, activeIndex, mood, queueEvent, t],
   );

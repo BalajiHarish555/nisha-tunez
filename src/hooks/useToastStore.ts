@@ -3,6 +3,7 @@ import { create } from 'zustand';
 export interface Toast {
   id: number;
   message: string;
+  action?: { label: string; onClick: () => void };
 }
 
 let nextId = 1;
@@ -10,21 +11,21 @@ const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 interface ToastState {
   toasts: Toast[];
-  push: (message: string) => void;
+  push: (message: string, action?: Toast['action']) => void;
   dismiss: (id: number) => void;
 }
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
 
-  push: (message) => {
+  push: (message, action) => {
     const id = nextId++;
-    set((s) => ({ toasts: [...s.toasts.slice(-2), { id, message }] }));
+    set((s) => ({ toasts: [...s.toasts.slice(-2), { id, message, action }] }));
     const prev = timers.get(id);
     if (prev) clearTimeout(prev);
     timers.set(
       id,
-      setTimeout(() => get().dismiss(id), 2500),
+      setTimeout(() => get().dismiss(id), action ? 5000 : 2500),
     );
   },
 
@@ -38,6 +39,6 @@ export const useToastStore = create<ToastState>((set, get) => ({
   },
 }));
 
-export function toast(message: string) {
-  useToastStore.getState().push(message);
+export function toast(message: string, action?: Toast['action']) {
+  useToastStore.getState().push(message, action);
 }
