@@ -131,6 +131,10 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
     >
       {/* Seekable progress bar with draggable thumb + timestamps */}
       <div className="px-3 pt-2 pb-1" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-between items-center text-[10px] text-zinc-400 font-mono mb-1.5 px-0.5">
+          <span>{formatTime(currentTime)}</span>
+          <span>{formatTime(duration)}</span>
+        </div>
         <div
           onPointerDown={handleScrubStart}
           onPointerMove={handleScrubMove}
@@ -150,10 +154,6 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
               style={{ left: `calc(${Math.max(0, Math.min(100, progress))}% - 6px)` }}
             />
           </div>
-        </div>
-        <div className="flex justify-between items-center text-[10px] text-zinc-400 font-mono mt-0.5 px-0.5">
-          <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration)}</span>
         </div>
       </div>
       <div className="flex items-center gap-3 p-2.5">

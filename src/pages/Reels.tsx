@@ -120,24 +120,23 @@ const ReelCard = React.memo(function ReelCard({
       >
         <div
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
-          className="relative w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto"
+          className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-zinc-900 pb-3"
         >
-          <ArtworkImage
-            src={item.albumArt}
-            alt={item.title}
-            fit="contain"
-            retryable
-            retryLabel={t('reels_retry')}
-            srcSetWidths={[200, 400, 800, 1200]}
-            sizes="(max-width: 640px) 94vw, 78vh"
-            className="w-full h-full rounded-2xl border border-white/10 shadow-2xl"
-            iconSize="w-16 h-16"
-          />
-          {/* Glassmorphism caption pinned inside the card. A generous inset
-              on the bottom/left and rounded-2xl corners keep it comfortably
-              clear of the card edge; the wide right inset keeps it clear of
-              the action rail pill. */}
-          <div className="absolute left-4 right-20 bottom-6 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-4 py-4 shadow-lg shadow-black/40 space-y-1.5">
+          <div className="relative flex-grow flex items-center justify-center p-4 min-h-0">
+            <ArtworkImage
+              src={item.albumArt}
+              alt={item.title}
+              fit="contain"
+              retryable
+              retryLabel={t('reels_retry')}
+              srcSetWidths={[200, 400, 800, 1200]}
+              sizes="(max-width: 640px) 94vw, 78vh"
+              className="max-h-full max-w-full object-contain rounded-lg"
+              iconSize="w-16 h-16"
+            />
+          </div>
+          {/* Glassmorphism caption stacked below the artwork. */}
+          <div className="p-4 bg-black/55 backdrop-blur-md border-t border-white/10 space-y-1.5 rounded-2xl">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
@@ -182,12 +181,10 @@ const ReelCard = React.memo(function ReelCard({
               </p>
             )}
           </div>
-          {/* Action rail — a frosted glass pill INSIDE the card so it stays
-              anchored to the artwork at every viewport. Hover shows a label
-              tooltip; liked/queued stay lit with an accent glow.
-              pointer-events-auto re-enables hit-testing under the
+          {/* Action rail — frosted glass pill docked on the right edge of the
+              artwork. pointer-events-auto re-enables hit-testing under the
               pointer-events-none centering layer. */}
-          <div className="pointer-events-auto absolute right-2 bottom-32 z-10 flex flex-col gap-3 rounded-full bg-black/40 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
+          <div className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 rounded-full bg-black/60 backdrop-blur-md border border-white/10 p-1.5 shadow-lg shadow-black/40">
             <button
               onClick={() => onLike(item)}
               aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
