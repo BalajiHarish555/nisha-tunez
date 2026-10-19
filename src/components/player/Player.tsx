@@ -78,8 +78,9 @@ function WavyPlayButton({
 }
 
 export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
-  const { currentSong, isPlaying, isLoadingAudio, togglePlay, nextSong, prevSong, progress, shuffle, repeat, volume, toggleShuffle, toggleRepeat, setVolume } = usePlayerStore();
+  const { currentSong, isPlaying, isLoadingAudio, togglePlay, nextSong, prevSong, progress, currentTime, duration, setProgress, shuffle, repeat, volume, toggleShuffle, toggleRepeat, setVolume } = usePlayerStore();
   const touchX = useRef<number | null>(null);
+  const scrubbing = useRef(false);
   const t = useT();
 
   if (!currentSong) return null;
@@ -101,6 +102,22 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
     else if (dx >= 60) prevSong();
   };
 
+  const seekFromClientX = (el: HTMLDivElement, clientX: number) => {
+    const rect = el.getBoundingClientRect();
+    const percent = ((clientX - rect.left) / rect.width) * 100;
+    setProgress(Math.max(0, Math.min(100, percent)));
+  };
+  const handleScrubStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    scrubbing.current = true;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* noop */ }
+    seekFromClientX(e.currentTarget, e.clientX);
+  };
+  const handleScrubMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!scrubbing.current) return;
+    seekFromClientX(e.currentTarget, e.clientX);
+  };
+  const endScrub = () => { scrubbing.current = false; };
+
   return (
     <div
       onClick={onExpand}
@@ -112,12 +129,32 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
       aria-label={`${currentSong?.title || 'Now playing'} — ${t('player_now_playing')}. Press to expand player.`}
       className="mx-3 md:mx-6 mb-2 rounded-[28px] bg-surface/90 backdrop-blur-xl border border-border/50 shadow-2xl cursor-pointer focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none overflow-hidden"
     >
-      {/* Thin progress bar along the top edge */}
-      <div className="h-0.5 w-full bg-white/10">
+      {/* Seekable progress bar with draggable thumb + timestamps */}
+      <div className="px-3 pt-2 pb-1" onClick={(e) => e.stopPropagation()}>
         <div
-          className="h-full bg-primary transition-[width] duration-300 ease-linear"
-          style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
-        />
+          onPointerDown={handleScrubStart}
+          onPointerMove={handleScrubMove}
+          onPointerUp={endScrub}
+          onPointerCancel={endScrub}
+          role="slider"
+          aria-label="Seek position"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(currentTime)}
+          className="w-full py-1.5 -my-1.5 cursor-pointer touch-none select-none"
+        >
+          <div className="w-full h-1.5 bg-white/15 rounded-full relative group shadow-inner">
+            <div className="absolute left-0 top-0 h-full bg-primary rounded-full transition-[width] duration-150 ease-linear" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+            <div
+              className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-[0_0_6px_rgba(255,255,255,0.6)] group-hover:scale-125 transition-transform pointer-events-none"
+              style={{ left: `calc(${Math.max(0, Math.min(100, progress))}% - 6px)` }}
+            />
+          </div>
+        </div>
+        <div className="flex justify-between items-center text-[10px] text-zinc-400 font-mono mt-0.5 px-0.5">
+          <span>{formatTime(currentTime)}</span>
+          <span>{formatTime(duration)}</span>
+        </div>
       </div>
       <div className="flex items-center gap-3 p-2.5">
         {/* Circular artwork with progress ring */}
@@ -683,7 +720,10 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
           </div>
 
           <div className="relative flex items-center justify-center gap-3.5 max-w-xs mx-auto pt-2 px-4 py-2 bg-white/5 border border-white/10 rounded-full backdrop-blur-md">
-            <Volume2 className="w-4 h-4 text-zinc-300 flex-shrink-0" />
+            <Volume2
+              className="w-4 h-4 text-zinc-300 flex-shrink-0 cursor-pointer hover:text-primary transition-colors"
+              onClick={() => setVolume(volume > 0 ? 0 : 0.8)}
+            />
             <input
               type="range"
               min="0"
