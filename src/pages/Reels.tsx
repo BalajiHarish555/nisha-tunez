@@ -131,7 +131,7 @@ const ReelCard = React.memo(function ReelCard({
               retryLabel={t('reels_retry')}
               srcSetWidths={[200, 400, 800, 1200]}
               sizes="(max-width: 640px) 94vw, 78vh"
-              className="max-h-full max-w-full object-contain rounded-lg"
+              className="max-h-full max-w-full object-cover rounded-lg"
               iconSize="w-16 h-16"
             />
           </div>
@@ -184,7 +184,7 @@ const ReelCard = React.memo(function ReelCard({
           {/* Action rail — frosted glass pill docked on the right edge of the
               artwork. pointer-events-auto re-enables hit-testing under the
               pointer-events-none centering layer. */}
-          <div className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 rounded-full bg-black/60 backdrop-blur-md border border-white/10 p-1.5 shadow-lg shadow-black/40">
+          <div className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 rounded-full bg-black/50 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
             <button
               onClick={() => onLike(item)}
               aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
