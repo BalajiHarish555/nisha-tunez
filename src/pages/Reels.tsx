@@ -120,7 +120,7 @@ const ReelCard = React.memo(function ReelCard({
       >
         <div
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
-          className="relative w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full"
+          className="relative w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto"
         >
           <ArtworkImage
             src={item.albumArt}
@@ -146,14 +146,14 @@ const ReelCard = React.memo(function ReelCard({
                 title={t('reels_why_this_song')}
               >
                 {showDiscoveryBadge && item.discovery && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/50">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 shadow-sm shadow-black/60 backdrop-blur-sm">
                     {t('reels_discovery_badge')}
                   </span>
                 )}
                 {item.reasons.map((r) => (
                   <span
                     key={r}
-                    className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/25 text-primary border border-primary/40"
+                    className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/25 text-primary border border-primary/40 shadow-sm shadow-black/60 backdrop-blur-sm"
                   >
                     {r}
                   </span>
@@ -735,7 +735,7 @@ export function ReelsPage() {
           <button
             onClick={() => setMood(null)}
             aria-pressed={mood === null}
-            className={cn(
+              className={cn(
                 'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
                 mood === null
                   ? 'bg-primary text-black border-primary shadow-[0_0_16px_color-mix(in_srgb,var(--accent)_50%,transparent)] scale-[1.03]'
