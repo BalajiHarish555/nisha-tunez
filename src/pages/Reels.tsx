@@ -136,7 +136,7 @@ const ReelCard = React.memo(function ReelCard({
             />
           </div>
           {/* Glassmorphism caption stacked below the artwork. */}
-          <div className="p-4 bg-black/55 backdrop-blur-md border-t border-white/10 space-y-1.5 rounded-2xl">
+          <div className="p-4 bg-zinc-900 space-y-1.5">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
