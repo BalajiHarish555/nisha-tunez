@@ -191,7 +191,12 @@ const ReelCard = React.memo(function ReelCard({
         el.style.opacity = '0.5';
       }
     };
-    if (!isCurrent) return;
+    if (!isCurrent) {
+      // Another reel owns the beat now — never leave a frozen pulse frame
+      // (e.g. scale 1.2 / opacity 0.9) on a card the user can swipe back to.
+      settle();
+      return;
+    }
     // Paused: land on a calm static glow instead of a frozen pulse frame.
     if (!isPlaying) {
       settle();
