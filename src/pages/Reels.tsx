@@ -120,22 +120,53 @@ const ReelCard = React.memo(function ReelCard({
   const glowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isCurrent || !isPlaying) return;
+    // Respect reduced-motion: keep a static glow, no pulsing.
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      const el = glowRef.current;
+      if (el) { el.style.transform = 'scale(1)'; el.style.opacity = '0.5'; }
+      return;
+    }
     const analyser = getAudioAnalyser();
-    if (!analyser) return;
+    if (!analyser) {
+      // No analyser (protected stream / unsupported) — gentle ambient pulse.
+      const el = glowRef.current;
+      if (el) { el.style.transform = 'scale(1.02)'; el.style.opacity = '0.5'; }
+      return;
+    }
     const data = new Uint8Array(analyser.frequencyBinCount);
     let raf = 0;
-    const tick = () => {
+    let prevBass = 0;
+    let pulseScale = 1;
+    let pulseDecay = 0; // frames remaining for decay
+    let lastFrame = 0;
+    const FPS_INTERVAL = 1000 / 30; // throttle to ~30fps
+    const tick = (now: number) => {
+      if (now - lastFrame < FPS_INTERVAL) { raf = requestAnimationFrame(tick); return; }
+      lastFrame = now;
       analyser.getByteFrequencyData(data);
       let sum = 0;
       const n = 8;
       for (let i = 0; i < n; i++) sum += data[i];
       const bass = sum / (n * 255);
-      const scale = 1 + bass * 0.15;
-      const opacity = 0.4 + bass * 0.3;
+      // Onset detection: sharp rise above threshold triggers a pulse.
+      if (bass > prevBass * 1.4 && bass > 0.18 && pulseDecay <= 0) {
+        pulseScale = 1 + Math.min(0.2, bass * 0.4);
+        pulseDecay = 12; // ~400ms at 30fps
+      }
+      prevBass = prevBass * 0.7 + bass * 0.3; // smoothed
+      // Decay the pulse back to 1.
+      if (pulseDecay > 0) {
+        pulseScale = 1 + (pulseScale - 1) * (pulseDecay / 12);
+        pulseDecay--;
+      } else {
+        pulseScale = 1 + (bass - 0.1) * 0.15; // gentle follow
+      }
+      const opacity = 0.45 + bass * 0.35;
       const el = glowRef.current;
       if (el) {
-        el.style.transform = `scale(${scale})`;
-        el.style.opacity = String(opacity);
+        el.style.transform = `scale(${pulseScale.toFixed(3)})`;
+        el.style.opacity = opacity.toFixed(3);
       }
       raf = requestAnimationFrame(tick);
     };
