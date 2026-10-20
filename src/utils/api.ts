@@ -212,6 +212,9 @@ export async function getReelFeed(opts: {
   lang?: string;
   limit?: number;
   seed?: string;
+  /** Opaque cursor from a previous page's `nextCursor` — continues the
+   *  same feed session (server ignores mood/lang/seed while continuing). */
+  cursor?: string;
   signal?: AbortSignal;
   /** Auth token - REQUIRED for the algorithm to personalize (OptionalJwt
    *  guard: absent/invalid token silently serves the anonymous feed). */
@@ -232,6 +235,7 @@ export async function getReelFeed(opts: {
     if (opts.lang) params.set('lang', opts.lang);
     if (opts.limit) params.set('limit', String(opts.limit));
     if (opts.seed) params.set('seed', opts.seed);
+    if (opts.cursor) params.set('cursor', opts.cursor);
     const qs = params.toString();
     const res = await fetch(`${API_BASE_URL}/discovery/feed${qs ? `?${qs}` : ''}`, {
       signal: controller.signal,

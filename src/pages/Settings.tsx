@@ -111,6 +111,8 @@ export const SettingsPage = () => {
   const {
     audioQuality,
     setAudioQuality,
+    autoplayNext,
+    setAutoplayNext,
     karaokeAutoscroll,
     setKaraokeAutoscroll,
     accent,
@@ -339,6 +341,17 @@ export const SettingsPage = () => {
             ))}
           </div>
         </div>
+        <Row
+          label={t('settings_autoplay')}
+          hint={t('settings_autoplay_hint')}
+          control={
+            <Toggle
+              on={autoplayNext}
+              onChange={setAutoplayNext}
+              label={t('settings_autoplay')}
+            />
+          }
+        />
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-zinc-100">{t('settings_eq')}</p>

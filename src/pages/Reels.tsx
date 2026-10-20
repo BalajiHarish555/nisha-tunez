@@ -13,6 +13,7 @@ import {
   ReelFeedItem,
   ReelQueuedEvent,
   activeWindow,
+  appendFeedItems,
   availabilityMeta,
   chunkEvents,
   feedSongs,
@@ -691,6 +692,10 @@ export function ReelsPage() {
   const seedRef = useRef(nextSeed());
   const loadSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  // Opaque server cursor for the next feed page; null = exhausted/fresh.
+  const cursorRef = useRef<string | null>(null);
+  const loadingMoreRef = useRef(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const impressionedRef = useRef<Set<string>>(new Set());
   const skippedRef = useRef<Set<string>>(new Set());
   const lastActiveRef = useRef<{ feedId: string; at: number } | null>(null);
@@ -809,6 +814,7 @@ export function ReelsPage() {
         });
         if (seq !== loadSeqRef.current) return; // stale response guard
         setItems(res.items);
+        cursorRef.current = typeof res.nextCursor === 'string' && res.nextCursor ? res.nextCursor : null;
         setPersonalized(typeof res.personalized === 'boolean' ? res.personalized : null);
         setActiveIndex(0);
         impressionedRef.current = new Set();
@@ -835,6 +841,47 @@ export function ReelsPage() {
       abortRef.current?.abort();
     };
   }, [mood, load, authToken]);
+
+  // Continuation: fetch the next cursor page and append (deduped by
+  // feedId). Guarded by loadingMoreRef so rapid scrolling can't fire
+  // parallel requests; a stale seq (mood switch mid-flight) aborts the merge.
+  const loadMore = useCallback(async () => {
+    const cursor = cursorRef.current;
+    if (!cursor || loadingMoreRef.current) return;
+    const seq = loadSeqRef.current; // page belongs to the current feed session
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const res = await getReelFeed({
+        cursor,
+        limit: 20,
+        signal: undefined,
+        token: useAuthStore.getState().token,
+      });
+      if (seq !== loadSeqRef.current) return; // mood switched mid-flight
+      cursorRef.current = typeof res.nextCursor === 'string' && res.nextCursor ? res.nextCursor : null;
+      if (res.items.length > 0) {
+        setItems((prev) => appendFeedItems(prev, res.items).items);
+      }
+      // Short page / no cursor → exhausted; keep null so the effect idles.
+      if (!cursorRef.current) return;
+    } catch {
+      // Silent: continuation is best-effort; the existing page stays usable.
+      if (seq === loadSeqRef.current) cursorRef.current = null;
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [mood]);
+
+  // Fetch more when the user nears the end of what's loaded.
+  useEffect(() => {
+    if (feedError || loading || items.length === 0) return;
+    if (!cursorRef.current) return;
+    if (activeIndex >= items.length - 3) {
+      void loadMore();
+    }
+  }, [activeIndex, items.length, loadMore, loading, feedError]);
 
   // Moods list (backend of record; static fallback keeps chips usable).
   useEffect(() => {
@@ -892,7 +939,10 @@ export function ReelsPage() {
       if (dwell < 1500 && !skippedRef.current.has(prev.feedId)) {
         skippedRef.current.add(prev.feedId);
         const prevItem = items.find((i) => i.feedId === prev.feedId);
-        queueEvent({ trackId: prev.feedId.split('|').pop() || '', eventType: 'skip', feedId: prev.feedId, mood: mood || undefined, dwellMs: dwell, title: prevItem?.title, artist: prevItem?.artist, discovery: prevItem?.discovery === true });
+        // trackId must be the real track id — feedIds are `f_<hash>` with no
+        // `|`, so the old split('|') stored the feedId itself and broke the
+        // backend's skipped-ids repeat handling.
+        queueEvent({ trackId: prevItem?.id || '', eventType: 'skip', feedId: prev.feedId, mood: mood || undefined, dwellMs: dwell, title: prevItem?.title, artist: prevItem?.artist, discovery: prevItem?.discovery === true });
       }
     }
     lastActiveRef.current = item ? { feedId: item.feedId, at: now } : null;

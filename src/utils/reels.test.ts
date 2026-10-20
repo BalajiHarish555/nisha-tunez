@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ReelFeedItem,
   activeWindow,
+  appendFeedItems,
   availabilityMeta,
   chunkEvents,
   feedSongs,
@@ -110,5 +111,34 @@ describe('reels helpers', () => {
     expect(shouldCelebrateDiscovery(2, 2)).toBe(true);
     expect(shouldCelebrateDiscovery(4, 2)).toBe(true);
     expect(shouldCelebrateDiscovery(3, 2)).toBe(false);
+  });
+
+  it('appends a continuation page deduped by feedId (not track id)', () => {
+    const page1 = [
+      item({ feedId: 'f_1', id: 'same-track' }),
+      item({ feedId: 'f_2', id: 'other' }),
+    ];
+    // Same track id under a different feedId is a distinct slot — kept.
+    // Exact feedId repeats are dropped.
+    const page2 = [
+      item({ feedId: 'f_2', id: 'other' }),
+      item({ feedId: 'f_3', id: 'same-track' }),
+    ];
+    const { items, added } = appendFeedItems(page1, page2);
+    expect(added).toBe(1);
+    expect(items.map((i) => i.feedId)).toEqual(['f_1', 'f_2', 'f_3']);
+    expect(items[2].id).toBe('same-track');
+  });
+
+  it('appendFeedItems tolerates empty/malformed input', () => {
+    expect(appendFeedItems([], [])).toEqual({ items: [], added: 0 });
+    const base = [item({ feedId: 'f_1' })];
+    const { items, added } = appendFeedItems(base, [
+      undefined as unknown as ReelFeedItem,
+      item({ feedId: '' }),
+      item({ feedId: 'f_1' }),
+    ]);
+    expect(added).toBe(0);
+    expect(items).toHaveLength(1);
   });
 });

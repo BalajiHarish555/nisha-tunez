@@ -765,9 +765,19 @@ async function prefetchNext() {
   if (prefetching || standby || typeof window === 'undefined') return;
   const next = upcomingNext();
   if (!next || next.streamUrl?.startsWith('blob:')) return;
+  // Data-saving: warm the resolve cache below but never open a second
+  // network stream (standby el.src/load) — the crossfade transition pays
+  // the resolve cost on demand instead.
+  let dataSaver = false;
+  try {
+    dataSaver = useSettingsStore.getState().audioQuality === 'saver';
+  } catch {
+    dataSaver = false;
+  }
   // If the queued track already carries a URL, only a crossfade standby
   // element is still missing — build it below without refetching.
   if (next.streamUrl) {
+    if (dataSaver) return;
     let crossfadeSec = 3;
     try {
       crossfadeSec = useSettingsStore.getState().crossfadeSec;
@@ -814,6 +824,8 @@ async function prefetchNext() {
     } catch {
       // ignore cache-stash failures
     }
+    // Data-saver: cache the resolved URL but don't open a second stream.
+    if (dataSaver) return;
     let crossfadeSec = 3;
     try {
       crossfadeSec = useSettingsStore.getState().crossfadeSec;
@@ -870,6 +882,15 @@ function attachTimeHandlers(el: HTMLAudioElement, set: StoreSet, songId?: string
     // second load and the two resolutions can land on different elements,
     // leaving both sounding at once.
     if (usePlayerStore.getState().isLoadingAudio) return;
+    // User opt-out: stop after each track. Explicit next/prev taps and
+    // Reels swipe-advance call nextSong/autoplay directly and still work.
+    let autoplayNext = true;
+    try {
+      autoplayNext = useSettingsStore.getState().autoplayNext;
+    } catch {
+      autoplayNext = true;
+    }
+    if (!autoplayNext) return;
     const next = upcomingNext();
     let crossfadeSec = 3;
     try {

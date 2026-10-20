@@ -36,6 +36,10 @@ export type EqGains = number[];
 
 interface PersistedSettings {
   audioQuality: AudioQualityPref;
+  /** Advance to the next queue item automatically when a track ends.
+   *  Default ON (classic behaviour); OFF stops after each track. Explicit
+   *  next/prev taps and Reels swipe-advance are unaffected. */
+  autoplayNext: boolean;
   karaokeAutoscroll: boolean;
   accent: AccentId;
   glow: boolean;
@@ -63,6 +67,7 @@ const VALID_ACCENTS: AccentId[] = ['frost', 'green', 'violet', 'rose', 'sky'];
 function loadSettings(): PersistedSettings {
   const fallback: PersistedSettings = {
     audioQuality: 'best',
+    autoplayNext: true,
     karaokeAutoscroll: true,
     accent: 'frost',
     glow: true,
@@ -99,6 +104,7 @@ function loadSettings(): PersistedSettings {
           : 3;
     return {
       audioQuality: parsed.audioQuality === 'saver' ? 'saver' : 'best',
+      autoplayNext: parsed.autoplayNext !== false,
       karaokeAutoscroll: parsed.karaokeAutoscroll !== false,
       accent: VALID_ACCENTS.includes(parsed.accent as AccentId) ? (parsed.accent as AccentId) : 'frost',
       glow: parsed.glow !== false,
@@ -143,6 +149,7 @@ function snapshot(get: () => SettingsState): PersistedSettings {
   const s = get();
   return {
     audioQuality: s.audioQuality,
+    autoplayNext: s.autoplayNext,
     karaokeAutoscroll: s.karaokeAutoscroll,
     accent: s.accent,
     glow: s.glow,
@@ -162,6 +169,7 @@ function snapshot(get: () => SettingsState): PersistedSettings {
 
 interface SettingsState extends PersistedSettings {
   setAudioQuality: (q: AudioQualityPref) => void;
+  setAutoplayNext: (on: boolean) => void;
   setKaraokeAutoscroll: (on: boolean) => void;
   setAccent: (a: AccentId) => void;
   setGlow: (on: boolean) => void;
@@ -227,6 +235,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setAudioQuality: (audioQuality) => {
     set({ audioQuality });
+    saveSettings(snapshot(get));
+  },
+
+  setAutoplayNext: (autoplayNext) => {
+    set({ autoplayNext });
     saveSettings(snapshot(get));
   },
 

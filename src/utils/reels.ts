@@ -43,7 +43,34 @@ export interface ReelFeedResponse {
   personalized?: boolean;
   generatedAt: string;
   count: number;
+  /** 1-based page index; absent on older responses (= page 1). */
+  page?: number;
+  /** Opaque server cursor for the next page; null/absent when exhausted. */
+  nextCursor?: string | null;
   items: ReelFeedItem[];
+}
+
+/**
+ * Merge a continuation page into the items already on screen. Identity is
+ * the backend feedId (unique per generation); track `id` can legitimately
+ * repeat across mood switches so it is never used as the dedupe key. When
+ * the server repeats an id (e.g. a race across two page requests) the
+ * first occurrence wins and the duplicate is dropped.
+ */
+export function appendFeedItems(
+  existing: ReelFeedItem[],
+  incoming: ReelFeedItem[],
+): { items: ReelFeedItem[]; added: number } {
+  const seen = new Set(existing.map((i) => i.feedId));
+  const merged = [...existing];
+  let added = 0;
+  for (const item of incoming) {
+    if (!item || !item.feedId || seen.has(item.feedId)) continue;
+    seen.add(item.feedId);
+    merged.push(item);
+    added++;
+  }
+  return { items: merged, added };
 }
 
 export interface ReelQueuedEvent {
