@@ -199,7 +199,7 @@ const ReelCard = React.memo(function ReelCard({
       >
         <div
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
-          className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl pb-3"
+          className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-white/5 backdrop-blur-2xl pb-3"
         >
           <div className="relative flex-grow flex items-center justify-center min-h-0">
             <ArtworkImage
