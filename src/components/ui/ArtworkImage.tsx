@@ -33,7 +33,7 @@ export const stageForSrc = (src?: string): ArtStage => (isRemote(src) ? 'optimiz
 export const advanceStage = (s: ArtStage): ArtStage => (s === 'optimized' ? 'direct' : 'error');
 
 /** Backend-optimized variant: resized + re-encoded to WebP, LRU-cached. */
-const proxyUrl = (src: string, w?: number) =>
+export const proxyUrl = (src: string, w?: number) =>
   `/api/v1/tracks/artwork?url=${encodeURIComponent(src)}${w ? `&w=${w}` : ''}`;
 
 export const ArtworkImage: React.FC<ArtworkImageProps> = ({

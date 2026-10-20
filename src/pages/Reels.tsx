@@ -7,7 +7,7 @@ import { useAuthStore } from '../hooks/useAuthStore';
 import { useNavStore } from '../hooks/useNavStore';
 import { useLibraryStore } from '../hooks/useLibraryStore';
 import { toast } from '../hooks/useToastStore';
-import { ArtworkImage } from '../components/ui/ArtworkImage';
+import { ArtworkImage, proxyUrl } from '../components/ui/ArtworkImage';
 import { getAvailableMoods, getReelFeed } from '../utils/api';
 import {
   ReelFeedItem,
@@ -41,8 +41,55 @@ const fmtDur = (s?: number) => {
 };
 
 // Lightweight dominant-color extraction from an image URL (canvas-based, no deps).
-function useDominantColor(src?: string): string {
-  const [color, setColor] = useState('rgba(120,80,200,0.35)');
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn), d = max - min;
+  const l = (max + min) / 2;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (max === rn) h = ((gn - bn) / d) % 6;
+  else if (max === gn) h = (bn - rn) / d + 2;
+  else h = (rn - gn) / d + 4;
+  h = Math.round(h * 60);
+  if (h < 0) h += 360;
+  return [h, s, l];
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let seg: [number, number, number] = [0, 0, 0];
+  if (h < 60) seg = [c, x, 0];
+  else if (h < 120) seg = [x, c, 0];
+  else if (h < 180) seg = [0, c, x];
+  else if (h < 240) seg = [0, x, c];
+  else if (h < 300) seg = [x, 0, c];
+  else seg = [c, 0, x];
+  return [Math.round((seg[0] + m) * 255), Math.round((seg[1] + m) * 255), Math.round((seg[2] + m) * 255)];
+}
+
+interface ArtworkPalette {
+  /** Primary light field — the artwork's dominant hue, capped in lightness so
+   *  near-white covers still yield a coloured glow instead of a white wash. */
+  primary: string;
+  /** Secondary light field — the artwork's most frequent *differing* hue
+   *  (or a +55° hue-relative fallback), kept dark and translucent. */
+  accent: string;
+}
+
+const DEFAULT_PALETTE: ArtworkPalette = {
+  primary: 'rgba(120,80,200,0.55)',
+  accent: 'rgba(50,95,190,0.4)',
+};
+
+/** Extract {primary, accent} from a 64px proxy copy of the artwork. Reading
+ *  the proxy (same-origin) instead of the raw cover keeps the canvas untainted
+ *  (no preflight/CORS dependency) and avoids decoding the full-resolution
+ *  image a second time per mounted card. */
+function useArtworkPalette(src?: string): ArtworkPalette {
+  const [palette, setPalette] = useState<ArtworkPalette>(DEFAULT_PALETTE);
   useEffect(() => {
     if (!src) return;
     let cancelled = false;
@@ -53,31 +100,49 @@ function useDominantColor(src?: string): string {
         const c = document.createElement('canvas');
         const ctx = c.getContext('2d');
         if (!ctx || cancelled) return;
-        const w = 32, h = 32;
-        c.width = w; c.height = h;
-        ctx.drawImage(img, 0, 0, w, h);
-        const data = ctx.getImageData(0, 0, w, h).data;
-        const buckets = new Map<string, number>();
+        c.width = 32;
+        c.height = 32;
+        ctx.drawImage(img, 0, 0, 32, 32);
+        const data = ctx.getImageData(0, 0, 32, 32).data;
+        const buckets = new Map<string, { n: number; r: number; g: number; b: number }>();
         for (let i = 0; i < data.length; i += 4) {
           const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
-          if (a < 128) continue;
-          if (r + g + b < 60) continue;
+          if (a < 128 || r + g + b < 60) continue;
           const key = `${r >> 4},${g >> 4},${b >> 4}`;
-          buckets.set(key, (buckets.get(key) || 0) + 1);
+          const cur = buckets.get(key);
+          if (cur) cur.n += 1;
+          else buckets.set(key, { n: 1, r, g, b });
         }
-        let best = '', bestN = 0;
-        buckets.forEach((n, k) => { if (n > bestN) { bestN = n; best = k; } });
-        if (!best || cancelled) return;
-        const [rb, gb, bb] = best.split(',').map((x) => (parseInt(x, 10) << 4) + 8);
-        setColor(`rgba(${rb},${gb},${bb},0.5)`);
+        if (!buckets.size || cancelled) return;
+        const sorted = [...buckets.values()].sort((a, b) => b.n - a.n);
+        const p = sorted[0];
+        const [ph, ps, pl] = rgbToHsl(p.r, p.g, p.b);
+        let accent: { r: number; g: number; b: number } | null = null;
+        for (const cand of sorted.slice(1, 8)) {
+          const [ch] = rgbToHsl(cand.r, cand.g, cand.b);
+          const dist = Math.min(Math.abs(ch - ph), 360 - Math.abs(ch - ph));
+          if (dist > 45) {
+            accent = cand;
+            break;
+          }
+        }
+        if (!accent) {
+          const [ar, ag, ab] = hslToRgb((ph + 55) % 360, Math.max(ps, 0.45), Math.min(Math.max(pl, 0.3), 0.55));
+          accent = { r: ar, g: ag, b: ab };
+        }
+        if (cancelled) return;
+        const [pr, pg, pb] = hslToRgb(ph, Math.min(Math.max(ps, 0.35), 0.9), Math.min(pl, 0.55));
+        setPalette({ primary: `rgba(${pr},${pg},${pb},0.55)`, accent: `rgba(${accent.r},${accent.g},${accent.b},0.4)` });
       } catch {
-        // CORS or canvas failure — keep default.
+        // Unreadable canvas — keep the dark violet/blue fallback palette.
       }
     };
-    img.src = src;
-    return () => { cancelled = true; };
+    img.src = proxyUrl(src, 64);
+    return () => {
+      cancelled = true;
+    };
   }, [src]);
-  return color;
+  return palette;
 }
 
 interface ReelCardProps {
@@ -116,22 +181,31 @@ const ReelCard = React.memo(function ReelCard({
   const meta = availabilityMeta(item.availability);
   const isCurrent = currentId === item.id;
 
-  const dominantColor = useDominantColor(item.albumArt);
+  const palette = useArtworkPalette(item.albumArt);
   const glowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!isCurrent || !isPlaying) return;
-    // Respect reduced-motion: keep a static glow, no pulsing.
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
+    const settle = (scale = 1) => {
       const el = glowRef.current;
-      if (el) { el.style.transform = 'scale(1)'; el.style.opacity = '0.5'; }
+      if (el) {
+        el.style.transform = `scale(${scale})`;
+        el.style.opacity = '0.5';
+      }
+    };
+    if (!isCurrent) return;
+    // Paused: land on a calm static glow instead of a frozen pulse frame.
+    if (!isPlaying) {
+      settle();
+      return;
+    }
+    // Respect reduced-motion: static glow, no pulsing.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      settle();
       return;
     }
     const analyser = getAudioAnalyser();
     if (!analyser) {
-      // No analyser (protected stream / unsupported) — gentle ambient pulse.
-      const el = glowRef.current;
-      if (el) { el.style.transform = 'scale(1.02)'; el.style.opacity = '0.5'; }
+      // No analyser (unsupported stream / graph not ready) — static fallback.
+      settle();
       return;
     }
     const data = new Uint8Array(analyser.frequencyBinCount);
@@ -203,24 +277,49 @@ const ReelCard = React.memo(function ReelCard({
 
   return (
     <div className="absolute inset-0 cursor-pointer select-none" onClick={bodyClick}>
-      {/* Dark stage — deliberately no blurred copy of the cover (the
-          artwork itself must read as crisp, not hazy). */}
+      {/* Pure black stage — guarantees a music-first dark base under any art. */}
       <div className="absolute inset-0 bg-black" />
+      {/* Full-screen artwork wash: a 200px proxy copy, heavily blurred and
+          drifting slowly (flow-wash) so the whole viewport breathes in the
+          song's colours while the poster stays sharp. Missing/broken artwork
+          degrades to ArtworkImage's dark gradient placeholder — same
+          treatment, no special case. Mounted window is tiny (~3 cards), so
+          this is 3 small decodes, never the full-resolution cover. */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -inset-[8%] opacity-40">
+          <ArtworkImage
+            src={item.albumArt}
+            alt=""
+            srcSetWidths={[200]}
+            sizes="100vw"
+            className="w-full h-full object-cover blur-3xl flow-wash"
+            iconSize="w-16 h-16"
+          />
+        </div>
+      </div>
       {/* Bottom fade sits UNDER the card so the artwork stays crisp; it only
-          lifts the rail/edge chrome off the black stage. */}
+          lifts the rail/edge chrome off the colour field. */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/40" />
-      {/* Audio-reactive ambient glow (dominant color from artwork) — sits
-          behind the card as a cinematic color wash. */}
+      {/* Audio-reactive light fields: primary + accent hues from the artwork
+          itself (never random per beat). The gradient + blur render once; the
+          rAF layer above only scales/fades it — cheap composited updates at
+          ~30fps, bass-onset driven. */}
       <div
         ref={glowRef}
         className="absolute inset-0 pointer-events-none will-change-transform"
         style={{
-          background: `radial-gradient(circle at 50% 50%, ${dominantColor}, transparent 60%)`,
           transform: 'scale(1)',
           opacity: 0.5,
-          filter: 'blur(60px)',
         }}
-      />
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `radial-gradient(circle at 50% 45%, ${palette.primary}, transparent 60%), radial-gradient(circle at 82% 78%, ${palette.accent}, transparent 55%)`,
+            filter: 'blur(60px)',
+          }}
+        />
+      </div>
       {/* Card + caption: the card centers in the content area (header clears
           on top, mini-player/nav below) and the track meta rides INSIDE it
           as a floating glass overlay — short-form reel style. */}
@@ -230,8 +329,11 @@ const ReelCard = React.memo(function ReelCard({
       >
         <div
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
-          className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-white/5 backdrop-blur-2xl pb-3"
+          className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-black/70 bg-zinc-950/30 backdrop-blur-2xl pb-3"
         >
+          {/* Restrained reflection: a single hairline highlight along the top
+              edge — the only "shine" in the frozen-glass treatment. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
           <div className="relative flex-grow flex items-center justify-center min-h-0">
             <ArtworkImage
               src={item.albumArt}
@@ -243,6 +345,7 @@ const ReelCard = React.memo(function ReelCard({
               sizes="(max-width: 640px) 94vw, 78vh"
               className="max-h-full max-w-full object-cover rounded-lg"
               iconSize="w-16 h-16"
+              data-poster="1"
             />
           </div>
           {/* Glassmorphism caption stacked below the artwork. */}
@@ -294,7 +397,7 @@ const ReelCard = React.memo(function ReelCard({
           {/* Action rail — frosted glass pill docked on the right edge of the
               artwork. pointer-events-auto re-enables hit-testing under the
               pointer-events-none centering layer. */}
-          <div className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 rounded-full bg-white/10 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
+          <div className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 rounded-full bg-black/45 backdrop-blur-md border border-white/10 p-2 shadow-lg shadow-black/40">
             <button
               onClick={() => onLike(item)}
               aria-label={t(liked ? 'reels_unlike' : 'reels_like')}
@@ -866,7 +969,7 @@ export function ReelsPage() {
                 'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
                 mood === null
                   ? 'bg-primary text-black border-primary shadow-[0_0_16px_color-mix(in_srgb,var(--accent)_50%,transparent)] scale-[1.03]'
-                  : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
+                  : 'bg-black/45 text-zinc-200 border-white/15 hover:bg-black/65',
               )}
             >
               {t('reels_mood_all')}
@@ -880,7 +983,7 @@ export function ReelsPage() {
                 'shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all',
                 mood === m.id
                   ? 'bg-primary text-black border-primary shadow-[0_0_16px_color-mix(in_srgb,var(--accent)_50%,transparent)] scale-[1.03]'
-                  : 'bg-white/10 text-zinc-300 border-white/15 hover:bg-white/20',
+                  : 'bg-black/45 text-zinc-200 border-white/15 hover:bg-black/65',
               )}
             >
               {m.label}

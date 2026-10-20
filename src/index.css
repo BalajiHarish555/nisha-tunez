@@ -814,7 +814,31 @@ svg.animate-spin {
 .reel-enter {
   animation: reel-fade 0.38s ease-out both;
 }
+
+/* Yazh Flow — the full-screen artwork wash drifts slowly so the colour
+   field feels alive between beats. Beat pulses come from the rAF glow
+   layer, never from this animation. */
+@keyframes flow-wash {
+  0%   { transform: scale(1.14) translate3d(0, 0, 0); }
+  50%  { transform: scale(1.2) translate3d(-1.8%, 1.4%, 0); }
+  100% { transform: scale(1.14) translate3d(0, 0, 0); }
+}
+.flow-wash {
+  /* One element, one `animation` shorthand: fade-in first, then the slow
+     ambient drift loop (a second `.flow-fade` class here would override
+     this shorthand entirely). */
+  animation: flow-fade 0.7s ease-out both, flow-wash 26s ease-in-out infinite;
+}
+@keyframes flow-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.flow-fade {
+  animation: flow-fade 0.7s ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
   .shimmer { animation: none; }
   .reel-enter { animation: none; }
+  .flow-wash { animation: none; transform: scale(1.14); }
+  .flow-fade { animation: none; }
 }
