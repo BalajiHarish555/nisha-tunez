@@ -209,37 +209,72 @@ const ReelCard = React.memo(function ReelCard({
       return;
     }
     const data = new Uint8Array(analyser.frequencyBinCount);
+    // --- Beat detection: spectral flux with an adaptive threshold.
+    // A fixed "bass rose 1.4x" rule can never fire on loudness-normalised
+    // masters (bass bins pin at 255), which made the old detector silent.
+    // Instead: sum POSITIVE per-bin deltas over the low/mid range (classic
+    // spectral flux), then fire when flux spikes above its own rolling
+    // mean + deviation — genre/loudness independent, no false triggers on
+    // constant drones.
+    const prevBins = new Float32Array(16);
+    const fluxHist = new Float32Array(30); // ~1s window at 30fps
+    let fluxIdx = 0;
+    let fluxCount = 0;
     let raf = 0;
-    let prevBass = 0;
-    let pulseScale = 1;
-    let pulseDecay = 0; // frames remaining for decay
+    let pulseAmp = 0;
+    let lastPulseAt = -1e9;
+    let peak = 0.25; // decaying peak → relative level, so quiet songs stay subtle
     let lastFrame = 0;
     const FPS_INTERVAL = 1000 / 30; // throttle to ~30fps
     const tick = (now: number) => {
       if (now - lastFrame < FPS_INTERVAL) { raf = requestAnimationFrame(tick); return; }
       lastFrame = now;
       analyser.getByteFrequencyData(data);
+      // Relative loudness (0..1) against a slowly decaying peak: keeps the
+      // motion inside a usable range no matter the master's LUFS.
       let sum = 0;
-      const n = 8;
-      for (let i = 0; i < n; i++) sum += data[i];
-      const bass = sum / (n * 255);
-      // Onset detection: sharp rise above threshold triggers a pulse.
-      if (bass > prevBass * 1.4 && bass > 0.18 && pulseDecay <= 0) {
-        pulseScale = 1 + Math.min(0.2, bass * 0.4);
-        pulseDecay = 12; // ~400ms at 30fps
+      for (let i = 0; i < 8; i++) sum += data[i];
+      const bass = sum / (8 * 255);
+      peak = Math.max(bass, peak * 0.995);
+      const level = Math.min(1, bass / Math.max(peak, 0.25));
+      // Spectral flux: sum of positive per-bin changes across 16 bins.
+      let flux = 0;
+      for (let i = 0; i < 16; i++) {
+        const v = data[i] / 255;
+        const d = v - prevBins[i];
+        if (d > 0) flux += d;
+        prevBins[i] = v;
       }
-      prevBass = prevBass * 0.7 + bass * 0.3; // smoothed
-      // Decay the pulse back to 1.
-      if (pulseDecay > 0) {
-        pulseScale = 1 + (pulseScale - 1) * (pulseDecay / 12);
-        pulseDecay--;
-      } else {
-        pulseScale = 1 + (bass - 0.1) * 0.15; // gentle follow
+      let mean = 0;
+      for (let i = 0; i < fluxCount; i++) mean += fluxHist[i];
+      mean /= fluxCount || 1;
+      let varSum = 0;
+      for (let i = 0; i < fluxCount; i++) {
+        const d = fluxHist[i] - mean;
+        varSum += d * d;
       }
-      const opacity = 0.45 + bass * 0.35;
+      const std = Math.sqrt(varSum / (fluxCount || 1));
+      fluxHist[fluxIdx] = flux;
+      fluxIdx = (fluxIdx + 1) % fluxHist.length;
+      if (fluxCount < fluxHist.length) fluxCount++;
+      // Onset: flux spikes above the adaptive threshold with a cooldown so
+      // transient double-triggers can't strobe (max ~4 pulses/s).
+      if (
+        fluxCount >= 12 &&
+        flux > mean + Math.max(1.5 * std, 0.012) &&
+        now - lastPulseAt > 240
+      ) {
+        pulseAmp = 0.09 + Math.min(0.13, level * 0.15);
+        lastPulseAt = now;
+      }
+      // Pulse decays over ~450ms; level keeps a gentle continuous breath.
+      pulseAmp *= 0.78;
+      if (pulseAmp < 0.004) pulseAmp = 0;
+      const scale = 1 + Math.max(0, (level - 0.45) * 0.06) + pulseAmp;
+      const opacity = Math.min(0.95, 0.4 + level * 0.38 + pulseAmp * 0.5);
       const el = glowRef.current;
       if (el) {
-        el.style.transform = `scale(${pulseScale.toFixed(3)})`;
+        el.style.transform = `scale(${scale.toFixed(3)})`;
         el.style.opacity = opacity.toFixed(3);
       }
       raf = requestAnimationFrame(tick);
