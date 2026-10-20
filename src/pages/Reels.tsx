@@ -244,6 +244,25 @@ const ReelCard = React.memo(function ReelCard({
 
   const palette = useArtworkPalette(item.albumArt);
   const glowRef = useRef<HTMLDivElement>(null);
+  const washRef = useRef<HTMLDivElement>(null);
+
+  // Smooth palette hand-off: the extracted light field never hard-swaps over
+  // the default one — the previous gradient fades out while the new one fades
+  // in (800ms), so a slow colour extraction never flashes the background.
+  const glowGradient = `radial-gradient(circle at 50% 45%, ${palette.primary}, transparent 60%), radial-gradient(circle at 82% 78%, ${palette.accent}, transparent 55%)`;
+  const [glowLayers, setGlowLayers] = useState<{ cur: string; prev: string | null }>({
+    cur: glowGradient,
+    prev: null,
+  });
+  useEffect(() => {
+    setGlowLayers((p) => (p.cur === glowGradient ? p : { cur: glowGradient, prev: p.cur }));
+  }, [glowGradient]);
+  useEffect(() => {
+    if (!glowLayers.prev) return;
+    const id = window.setTimeout(() => setGlowLayers((p) => ({ ...p, prev: null })), 850);
+    return () => window.clearTimeout(id);
+  }, [glowLayers]);
+
   useEffect(() => {
     const settle = (scale = 1) => {
       const el = glowRef.current;
@@ -251,6 +270,10 @@ const ReelCard = React.memo(function ReelCard({
         el.style.transform = `scale(${scale})`;
         el.style.opacity = '0.5';
       }
+      // The wash breathes back to its calm resting opacity too — never leave
+      // a bright frame parked on a paused / non-current / unsupported card.
+      const wash = washRef.current;
+      if (wash) wash.style.opacity = '0.4';
     };
     if (!isCurrent) {
       // Another reel owns the beat now — never leave a frozen pulse frame
@@ -290,6 +313,7 @@ const ReelCard = React.memo(function ReelCard({
     let pulseAmp = 0;
     let lastPulseAt = -1e9;
     let peak = 0.25; // decaying peak → relative level, so quiet songs stay subtle
+    let smoothLevel = 0; // EMA-smoothed energy — no frame-to-frame flicker
     let lastFrame = 0;
     const FPS_INTERVAL = 1000 / 30; // throttle to ~30fps
     const tick = (now: number) => {
@@ -303,6 +327,10 @@ const ReelCard = React.memo(function ReelCard({
       const bass = sum / (8 * 255);
       peak = Math.max(bass, peak * 0.995);
       const level = Math.min(1, bass / Math.max(peak, 0.25));
+      // Exponential smoothing (~200ms time constant at 30fps): quiet-to-loud
+      // swings stay a slow breath instead of a flicker, per the "smoothed
+      // audio energy" contract.
+      smoothLevel += (level - smoothLevel) * 0.18;
       // Spectral flux: sum of positive per-bin changes across 16 bins.
       let flux = 0;
       for (let i = 0; i < 16; i++) {
@@ -333,16 +361,20 @@ const ReelCard = React.memo(function ReelCard({
         pulseAmp = 0.09 + Math.min(0.13, level * 0.15);
         lastPulseAt = now;
       }
-      // Pulse decays over ~450ms; level keeps a gentle continuous breath.
+      // Pulse decays over ~450ms; smoothed level keeps a gentle continuous breath.
       pulseAmp *= 0.78;
       if (pulseAmp < 0.004) pulseAmp = 0;
-      const scale = 1 + Math.max(0, (level - 0.45) * 0.06) + pulseAmp;
-      const opacity = Math.min(0.95, 0.4 + level * 0.38 + pulseAmp * 0.5);
+      const scale = 1 + Math.max(0, (smoothLevel - 0.45) * 0.06) + pulseAmp;
+      const opacity = Math.min(0.95, 0.4 + smoothLevel * 0.38 + pulseAmp * 0.5);
       const el = glowRef.current;
       if (el) {
         el.style.transform = `scale(${scale.toFixed(3)})`;
         el.style.opacity = opacity.toFixed(3);
       }
+      // The full-screen colour field breathes with the same energy (stays in
+      // a narrow 0.40–0.56 band: noticeable as life, never a flash).
+      const wash = washRef.current;
+      if (wash) wash.style.opacity = (0.4 + smoothLevel * 0.11 + pulseAmp * 0.2).toFixed(3);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -387,7 +419,7 @@ const ReelCard = React.memo(function ReelCard({
           treatment, no special case. Mounted window is tiny (~3 cards), so
           this is 3 small decodes, never the full-resolution cover. */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -inset-[8%] opacity-40">
+        <div ref={washRef} className="absolute -inset-[8%] opacity-40">
           <ArtworkImage
             src={item.albumArt}
             alt=""
@@ -413,13 +445,21 @@ const ReelCard = React.memo(function ReelCard({
           opacity: 0.5,
         }}
       >
-        <div
-          className="absolute inset-0"
-          style={{
-            background: `radial-gradient(circle at 50% 45%, ${palette.primary}, transparent 60%), radial-gradient(circle at 82% 78%, ${palette.accent}, transparent 55%)`,
-            filter: 'blur(60px)',
-          }}
-        />
+        {/* Ambient layer: the light field drifts on its own slow phase
+            (opposite the artwork wash) so the diffusion reads as layered
+            atmosphere, not one rigid blob. Transform-only = composited. */}
+        <div className="absolute inset-0 flow-ambient">
+          {glowLayers.prev && (
+            <div
+              className="absolute inset-0 flow-xfade-out"
+              style={{ background: glowLayers.prev, filter: 'blur(60px)' }}
+            />
+          )}
+          <div
+            className="absolute inset-0 flow-xfade-in"
+            style={{ background: glowLayers.cur, filter: 'blur(60px)' }}
+          />
+        </div>
       </div>
       {/* Card + caption: the card centers in the content area (header clears
           on top, mini-player/nav below) and the track meta rides INSIDE it

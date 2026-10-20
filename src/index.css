@@ -836,9 +836,40 @@ svg.animate-spin {
 .flow-fade {
   animation: flow-fade 0.7s ease-out both;
 }
+/* Palette hand-off: the extracted light field crossfades over the previous
+   one (default palette → artwork palette) instead of hard-swapping colour. */
+@keyframes flow-xfade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes flow-xfade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+.flow-xfade-in {
+  animation: flow-xfade-in 0.8s ease-out both;
+}
+.flow-xfade-out {
+  animation: flow-xfade-out 0.8s ease-out both;
+}
+/* Independent slow drift of the colour light field — runs on the wrapper so
+   its transform composes with the parent's beat-driven scale (two nested
+   transforms, both composited; no re-blur per frame). */
+@keyframes flow-ambient {
+  0%   { transform: translate3d(0, 0, 0); }
+  50%  { transform: translate3d(2.6%, -2.2%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+.flow-ambient {
+  animation: flow-ambient 30s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .shimmer { animation: none; }
   .reel-enter { animation: none; }
   .flow-wash { animation: none; transform: scale(1.14); }
   .flow-fade { animation: none; }
+  .flow-ambient { animation: none; }
+  .flow-xfade-in { animation: none; opacity: 1; }
+  /* Outgoing layer vanishes immediately — static palette swap, no crossfade. */
+  .flow-xfade-out { animation: none; opacity: 0; }
 }
