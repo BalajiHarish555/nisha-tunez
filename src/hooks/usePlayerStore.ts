@@ -9,6 +9,8 @@ import {
   COMPRESSOR_ON,
   EQ_BAND_COUNT,
   EQ_FREQS,
+  HIGH_PASS_FREQ,
+  HIGH_PASS_Q,
 } from '../audio/dsp';
 import { classifyPlayback, historyPayload, HistoryEventPayload } from '../utils/playHistory';
 
@@ -129,6 +131,7 @@ const graphed = new WeakSet<HTMLAudioElement>();
 
 let audioCtx: AudioContext | null = null;
 let eqNodes: BiquadFilterNode[] = [];
+let hpNode: BiquadFilterNode | null = null;
 let compNode: DynamicsCompressorNode | null = null;
 let analyserNode: AnalyserNode | null = null;
 
@@ -188,6 +191,13 @@ function ensureGraph(el: HTMLAudioElement) {
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       audioCtx = new AC();
+      // Chain: highpass (rumble cut) → 10-band EQ → analyser → compressor
+      // → destination. The highpass sits FIRST so it removes sub-audible
+      // noise before any EQ boost can amplify it.
+      hpNode = audioCtx.createBiquadFilter();
+      hpNode.type = 'highpass';
+      hpNode.frequency.value = HIGH_PASS_FREQ;
+      hpNode.Q.value = HIGH_PASS_Q;
       // 10-band EQ: shelf at both ends, peaking between, then a gentle
       // loudness-leveling compressor before the destination.
       eqNodes = EQ_FREQS.map((freq, i) => {
@@ -201,6 +211,7 @@ function ensureGraph(el: HTMLAudioElement) {
       analyserNode = audioCtx.createAnalyser();
       analyserNode.fftSize = 128;
       analyserNode.smoothingTimeConstant = 0.8;
+      hpNode.connect(eqNodes[0]);
       for (let i = 0; i < eqNodes.length - 1; i++) {
         eqNodes[i].connect(eqNodes[i + 1]);
       }
@@ -213,7 +224,7 @@ function ensureGraph(el: HTMLAudioElement) {
       audioCtx.resume().catch(() => undefined);
     }
     if (graphed.has(el)) return;
-    audioCtx.createMediaElementSource(el).connect(eqNodes[0]);
+    audioCtx.createMediaElementSource(el).connect(hpNode!);
     graphed.add(el);
     const resume = () => audioCtx?.resume().catch(() => undefined);
     window.addEventListener('pointerdown', resume, { once: true });

@@ -74,7 +74,7 @@ function loadSettings(): PersistedSettings {
     lyricSize: 'm',
     eqGains: new Array(10).fill(0),
     eqPreset: 'flat',
-    normalizeLoudness: true,
+    normalizeLoudness: false,
     crossfadeSec: 3,
     lang: 'en',
     displayName: '',

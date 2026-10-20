@@ -5,6 +5,8 @@ import {
   EQ_BAND_COUNT,
   EQ_FREQS,
   EQ_PRESETS,
+  HIGH_PASS_FREQ,
+  HIGH_PASS_Q,
   clampDb,
   eqGainsEqual,
   eqPresetById,
@@ -37,6 +39,13 @@ describe('10-band EQ helpers', () => {
     expect(clampDb(-99)).toBe(-12);
     expect(clampDb(3.3)).toBe(3.5);
     expect(clampDb('junk')).toBe(0);
+  });
+
+  it('defines a sub-audible highpass at the chain head', () => {
+    // 30Hz cuts rumble/hiss below the music band without touching program material.
+    expect(HIGH_PASS_FREQ).toBe(30);
+    // Butterworth Q (0.707) gives a flat passband with no resonant bump.
+    expect(HIGH_PASS_Q).toBeCloseTo(0.707, 3);
   });
 
   it('sanitizes unknown input to 10 bands', () => {

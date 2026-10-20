@@ -8,6 +8,16 @@ export const EQ_BAND_COUNT = EQ_FREQS.length;
 export const EQ_MIN_DB = -12;
 export const EQ_MAX_DB = 12;
 
+/**
+ * Fixed high-pass at the head of the playback chain. Lossy sources carry
+ * sub-audible rumble/hiss (mic handling, vinyl transfer noise, encoder
+ * residue) that phone speakers amplify into audible "background noise";
+ * cutting below the music band removes it without touching program
+ * material (music fundamentals live well above 30 Hz).
+ */
+export const HIGH_PASS_FREQ = 30;
+export const HIGH_PASS_Q = 0.707;
+
 export interface EqPreset {
   id: string;
   gains: number[];
