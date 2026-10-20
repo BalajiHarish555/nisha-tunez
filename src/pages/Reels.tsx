@@ -178,6 +178,18 @@ const ReelCard = React.memo(function ReelCard({
       {/* Bottom fade sits UNDER the card so the artwork stays crisp; it only
           lifts the rail/edge chrome off the black stage. */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/40" />
+      {/* Audio-reactive ambient glow (dominant color from artwork) — sits
+          behind the card as a cinematic color wash. */}
+      <div
+        ref={glowRef}
+        className="absolute inset-0 pointer-events-none will-change-transform"
+        style={{
+          background: `radial-gradient(circle at 50% 50%, ${dominantColor}, transparent 60%)`,
+          transform: 'scale(1)',
+          opacity: 0.5,
+          filter: 'blur(60px)',
+        }}
+      />
       {/* Card + caption: the card centers in the content area (header clears
           on top, mini-player/nav below) and the track meta rides INSIDE it
           as a floating glass overlay — short-form reel style. */}
@@ -189,16 +201,6 @@ const ReelCard = React.memo(function ReelCard({
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
           className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl pb-3"
         >
-          {/* Audio-reactive ambient glow (dominant color from artwork). */}
-          <div
-            ref={glowRef}
-            className="absolute inset-0 -z-10 pointer-events-none will-change-transform"
-            style={{
-              background: `radial-gradient(circle at 50% 60%, ${dominantColor}, transparent 70%)`,
-              transform: 'scale(1)',
-              opacity: 0.4,
-            }}
-          />
           <div className="relative flex-grow flex items-center justify-center min-h-0">
             <ArtworkImage
               src={item.albumArt}
