@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
-import { Ban, Check, Heart, ListPlus, Pause, Play, RefreshCw, WifiOff } from 'lucide-react';
+import { Ban, Check, Heart, ListPlus, Pause, Play, RefreshCw, Share2, Download, WifiOff } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useSettingsStore, MUSIC_LANGUAGES } from '../hooks/useSettingsStore';
-import { usePlayerStore, getAudioAnalyser } from '../hooks/usePlayerStore';
+import { usePlayerStore, getAudioAnalyser, resolvePlayableUrl } from '../hooks/usePlayerStore';
 import { useAuthStore } from '../hooks/useAuthStore';
 import { useNavStore } from '../hooks/useNavStore';
 import { useLibraryStore } from '../hooks/useLibraryStore';
@@ -22,6 +22,7 @@ import {
   shouldCelebrateDiscovery,
 } from '../utils/reels';
 import { cn } from '../utils/cn';
+import { formatArtist } from '../utils/format';
 
 const DEFAULT_MOODS: { id: string; label: string }[] = [
   { id: 'dreamy', label: 'Dreamy' },
@@ -176,6 +177,66 @@ const ReelCard = React.memo(function ReelCard({
   const t = useT();
   const liked = useLibraryStore((s) => s.likedIds.includes(item.id));
   const queued = usePlayerStore((s) => s.queue.some((q) => q.id === item.id));
+  const offlineSaved = useLibraryStore((s) => s.offlineTracks.some((t) => t.id === item.id));
+  const [offlineBusy, setOfflineBusy] = useState(false);
+  const [shareState, setShareState] = useState<'idle' | 'shared' | 'copied'>('idle');
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleShare = async () => {
+    const song = reelItemToSong(item);
+    const text = `${song.title} — ${formatArtist(song.artist)}`;
+    const url = /^[A-Za-z0-9_-]{11}$/.test(song.id)
+      ? `https://www.youtube.com/watch?v=${song.id}`
+      : window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: song.title, text, url });
+        setShareState('shared');
+        toast(t('player_shared'));
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        setShareState('copied');
+        toast(t('player_copied'));
+      } else {
+        toast(t('player_share_unavailable'));
+        return;
+      }
+    } catch {
+      return;
+    }
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+    shareTimer.current = setTimeout(() => setShareState('idle'), 2000);
+  };
+
+  useEffect(
+    () => () => {
+      if (shareTimer.current) clearTimeout(shareTimer.current);
+    },
+    [],
+  );
+
+  const handleSaveOffline = async () => {
+    if (offlineBusy) return;
+    const lib = useLibraryStore.getState();
+    if (offlineSaved) {
+      await lib.removeOffline(item.id);
+      toast(t('player_offline_removed'));
+      return;
+    }
+    setOfflineBusy(true);
+    try {
+      const song = reelItemToSong(item);
+      const url = await resolvePlayableUrl(song);
+      if (!url) {
+        toast(t('player_offline_noresolve'));
+        return;
+      }
+      const res = await lib.saveOffline(song, url);
+      toast(res === 'saved' ? t('player_offline_saved_msg') : t('player_offline_fail'));
+    } finally {
+      setOfflineBusy(false);
+    }
+  };
   const currentId = usePlayerStore((s) => s.currentSong?.id);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const meta = availabilityMeta(item.availability);
@@ -453,6 +514,44 @@ const ReelCard = React.memo(function ReelCard({
               <Heart className={cn('w-6 h-6', liked && 'fill-current')} />
               <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
                 {t(liked ? 'reels_unlike' : 'reels_like')}
+              </span>
+            </button>
+            <button
+              onClick={handleShare}
+              aria-label={t('reels_share')}
+              title={t('reels_share')}
+              className="group relative w-12 h-12 rounded-full flex items-center justify-center bg-black/45 backdrop-blur-md border border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)] hover:scale-110 transition-all active:scale-95"
+            >
+              {shareState === 'idle' ? (
+                <Share2 className="w-6 h-6" />
+              ) : (
+                <Check className="w-6 h-6 text-primary" />
+              )}
+              <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+                {t('reels_share')}
+              </span>
+            </button>
+            <button
+              onClick={handleSaveOffline}
+              disabled={offlineBusy}
+              aria-label={offlineSaved ? t('reels_offline_saved') : t('reels_offline_save')}
+              title={offlineSaved ? t('reels_offline_saved') : t('reels_offline_save')}
+              className={cn(
+                'group relative w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border transition-all hover:scale-110 active:scale-95 disabled:opacity-60',
+                offlineSaved
+                  ? 'bg-primary/90 border-primary text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent)_55%,transparent)]'
+                  : 'bg-black/45 border-white/20 text-white hover:bg-black/65 hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]',
+              )}
+            >
+              {offlineBusy ? (
+                <RefreshCw className="w-6 h-6 animate-spin" />
+              ) : offlineSaved ? (
+                <Check className="w-6 h-6" />
+              ) : (
+                <Download className="w-6 h-6" />
+              )}
+              <span className="pointer-events-none absolute right-full mr-2 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-black/90 border border-white/15 px-2 py-1 text-[10px] font-semibold text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block">
+                {offlineSaved ? t('reels_offline_saved') : t('reels_offline_save')}
               </span>
             </button>
             <button
