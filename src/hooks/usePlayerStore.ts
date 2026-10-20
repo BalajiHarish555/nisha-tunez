@@ -130,6 +130,7 @@ const graphed = new WeakSet<HTMLAudioElement>();
 let audioCtx: AudioContext | null = null;
 let eqNodes: BiquadFilterNode[] = [];
 let compNode: DynamicsCompressorNode | null = null;
+let analyserNode: AnalyserNode | null = null;
 
 function makeElement(): HTMLAudioElement {
   const el = new Audio();
@@ -157,6 +158,10 @@ function readDsp(): { eqGains: number[]; normalizeLoudness: boolean } {
   } catch {
     return { eqGains: new Array(EQ_BAND_COUNT).fill(0), normalizeLoudness: false };
   }
+}
+
+export function getAudioAnalyser(): AnalyserNode | null {
+  return analyserNode;
 }
 
 export function applyEqGains() {
@@ -193,10 +198,14 @@ function ensureGraph(el: HTMLAudioElement) {
         return f;
       });
       compNode = audioCtx.createDynamicsCompressor();
+      analyserNode = audioCtx.createAnalyser();
+      analyserNode.fftSize = 128;
+      analyserNode.smoothingTimeConstant = 0.8;
       for (let i = 0; i < eqNodes.length - 1; i++) {
         eqNodes[i].connect(eqNodes[i + 1]);
       }
-      eqNodes[eqNodes.length - 1].connect(compNode);
+      eqNodes[eqNodes.length - 1].connect(analyserNode);
+      analyserNode.connect(compNode);
       compNode.connect(audioCtx.destination);
       applyEqGains();
     }

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffe
 import { Ban, Check, Heart, ListPlus, Pause, Play, RefreshCw, WifiOff } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useSettingsStore, MUSIC_LANGUAGES } from '../hooks/useSettingsStore';
-import { usePlayerStore } from '../hooks/usePlayerStore';
+import { usePlayerStore, getAudioAnalyser } from '../hooks/usePlayerStore';
 import { useAuthStore } from '../hooks/useAuthStore';
 import { useNavStore } from '../hooks/useNavStore';
 import { useLibraryStore } from '../hooks/useLibraryStore';
@@ -40,6 +40,46 @@ const fmtDur = (s?: number) => {
   return `${m}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
 };
 
+// Lightweight dominant-color extraction from an image URL (canvas-based, no deps).
+function useDominantColor(src?: string): string {
+  const [color, setColor] = useState('rgba(120,80,200,0.35)');
+  useEffect(() => {
+    if (!src) return;
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        const ctx = c.getContext('2d');
+        if (!ctx || cancelled) return;
+        const w = 32, h = 32;
+        c.width = w; c.height = h;
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const buckets = new Map<string, number>();
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+          if (a < 128) continue;
+          if (r + g + b < 60) continue;
+          const key = `${r >> 4},${g >> 4},${b >> 4}`;
+          buckets.set(key, (buckets.get(key) || 0) + 1);
+        }
+        let best = '', bestN = 0;
+        buckets.forEach((n, k) => { if (n > bestN) { bestN = n; best = k; } });
+        if (!best || cancelled) return;
+        const [rb, gb, bb] = best.split(',').map((x) => (parseInt(x, 10) << 4) + 8);
+        setColor(`rgba(${rb},${gb},${bb},0.5)`);
+      } catch {
+        // CORS or canvas failure — keep default.
+      }
+    };
+    img.src = src;
+    return () => { cancelled = true; };
+  }, [src]);
+  return color;
+}
+
 interface ReelCardProps {
   item: ReelFeedItem;
   onPlay: (item: ReelFeedItem) => void;
@@ -75,6 +115,33 @@ const ReelCard = React.memo(function ReelCard({
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const meta = availabilityMeta(item.availability);
   const isCurrent = currentId === item.id;
+
+  const dominantColor = useDominantColor(item.albumArt);
+  const glowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isCurrent || !isPlaying) return;
+    const analyser = getAudioAnalyser();
+    if (!analyser) return;
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    let raf = 0;
+    const tick = () => {
+      analyser.getByteFrequencyData(data);
+      let sum = 0;
+      const n = 8;
+      for (let i = 0; i < n; i++) sum += data[i];
+      const bass = sum / (n * 255);
+      const scale = 1 + bass * 0.15;
+      const opacity = 0.4 + bass * 0.3;
+      const el = glowRef.current;
+      if (el) {
+        el.style.transform = `scale(${scale})`;
+        el.style.opacity = String(opacity);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [isCurrent, isPlaying]);
 
   // Cinematic idle: fade the center control when the user stops interacting
   // (any pointer/key activity brings it back). Keeps the artwork clean.
@@ -122,17 +189,16 @@ const ReelCard = React.memo(function ReelCard({
           style={cardCap ? { width: `min(94vw, 78dvh, ${cardCap}px)` } : undefined}
           className="relative flex flex-col w-[min(94vw,78dvh,calc(100dvh_-_168px))] aspect-square max-w-full max-h-full mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl pb-3"
         >
-          {/* Ambient blurred artwork backdrop for glassmorphism. */}
-          <div className="absolute inset-0 -z-10">
-            <ArtworkImage
-              src={item.albumArt}
-              alt=""
-              fit="cover"
-              className="w-full h-full object-cover scale-125 blur-2xl opacity-60"
-              iconSize="w-16 h-16"
-            />
-            <div className="absolute inset-0 bg-black/40" />
-          </div>
+          {/* Audio-reactive ambient glow (dominant color from artwork). */}
+          <div
+            ref={glowRef}
+            className="absolute inset-0 -z-10 pointer-events-none will-change-transform"
+            style={{
+              background: `radial-gradient(circle at 50% 60%, ${dominantColor}, transparent 70%)`,
+              transform: 'scale(1)',
+              opacity: 0.4,
+            }}
+          />
           <div className="relative flex-grow flex items-center justify-center min-h-0">
             <ArtworkImage
               src={item.albumArt}
@@ -147,7 +213,7 @@ const ReelCard = React.memo(function ReelCard({
             />
           </div>
           {/* Glassmorphism caption stacked below the artwork. */}
-          <div className="p-4 bg-zinc-950/70 backdrop-blur-md space-y-1.5 rounded-2xl">
+          <div className="p-4 bg-zinc-950/85 backdrop-blur-md space-y-1.5 rounded-2xl">
             {(item.reasons.length > 0 || item.discovery) && (
               <div
                 className="flex flex-wrap gap-1.5"
