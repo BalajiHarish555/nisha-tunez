@@ -10,7 +10,8 @@ export type AppPage =
   | 'liked'
   | 'settings'
   | 'artist'
-  | 'public';
+  | 'public'
+  | 'rooms';
 
 interface NavState {
   page: AppPage;
@@ -23,7 +24,7 @@ interface NavState {
   openShare: (id: string) => void;
 }
 
-const VALID_PAGES: AppPage[] = ['home', 'discover', 'reels', 'library', 'search', 'profile', 'liked', 'settings', 'artist', 'public'];
+const VALID_PAGES: AppPage[] = ['home', 'discover', 'reels', 'library', 'search', 'profile', 'liked', 'settings', 'artist', 'public', 'rooms'];
 
 export const useNavStore = create<NavState>((set) => ({
   page: 'home',

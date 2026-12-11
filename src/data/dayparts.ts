@@ -41,7 +41,7 @@ export const DAYPARTS: DaypartDef[] = [
     subKey: 'moment_morning_sub',
     tagsKey: 'daypart_tags_morning',
     image:
-      'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&q=80&w=1200',
+      'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&q=80&w=1200',
     queries: [
       'morning acoustic tamil melodies',
       'peaceful morning tamil songs unplugged',
@@ -58,7 +58,7 @@ export const DAYPARTS: DaypartDef[] = [
     subKey: 'moment_afternoon_sub',
     tagsKey: 'daypart_tags_afternoon',
     image:
-      'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&q=80&w=1200',
+      'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1200',
     queries: [
       'afternoon upbeat tamil hits',
       'afternoon groove tamil dance songs',
@@ -75,7 +75,7 @@ export const DAYPARTS: DaypartDef[] = [
     subKey: 'moment_evening_sub',
     tagsKey: 'daypart_tags_evening',
     image:
-      'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&q=80&w=1200',
+      'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=1200',
     queries: [
       'evening chill tamil melodies',
       'mellow evening tamil love songs',
@@ -92,7 +92,7 @@ export const DAYPARTS: DaypartDef[] = [
     subKey: 'moment_night_sub',
     tagsKey: 'daypart_tags_night',
     image:
-      'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=1200',
+      'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1200',
     queries: [
       'night drive atmospheric tamil songs',
       'deep dark night tamil melodies',

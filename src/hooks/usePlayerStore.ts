@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { API_BASE_URL, getYouTubeStreamDetails } from '../utils/api';
+import { API_BASE_URL, getYouTubeStreamDetails, resolveDeezerFlac } from '../utils/api';
 import { useSettingsStore } from './useSettingsStore';
 import { useAuthStore } from './useAuthStore';
 import { useLibraryStore } from './useLibraryStore';
@@ -132,8 +132,11 @@ const graphed = new WeakSet<HTMLAudioElement>();
 let audioCtx: AudioContext | null = null;
 let eqNodes: BiquadFilterNode[] = [];
 let hpNode: BiquadFilterNode | null = null;
+let lowPassNode: BiquadFilterNode | null = null;
 let compNode: DynamicsCompressorNode | null = null;
 let analyserNode: AnalyserNode | null = null;
+
+
 
 function makeElement(): HTMLAudioElement {
   const el = new Audio();
@@ -151,15 +154,16 @@ function getAudioElement(): HTMLAudioElement {
   return els[activeIdx];
 }
 
-function readDsp(): { eqGains: number[]; normalizeLoudness: boolean } {
+function readDsp(): { eqGains: number[]; normalizeLoudness: boolean; studioMasterUpscaler: boolean } {
   try {
     const s = useSettingsStore.getState();
     return {
       eqGains: Array.isArray(s.eqGains) ? s.eqGains : new Array(EQ_BAND_COUNT).fill(0),
       normalizeLoudness: s.normalizeLoudness === true,
+      studioMasterUpscaler: s.studioMasterUpscaler !== false,
     };
   } catch {
-    return { eqGains: new Array(EQ_BAND_COUNT).fill(0), normalizeLoudness: false };
+    return { eqGains: new Array(EQ_BAND_COUNT).fill(0), normalizeLoudness: false, studioMasterUpscaler: true };
   }
 }
 
@@ -184,6 +188,9 @@ export function applyEqGains() {
 
 function ensureGraph(el: HTMLAudioElement) {
   if (typeof window === 'undefined') return;
+  const { eqGains } = readDsp();
+  const hasCustomEq = eqGains.some((g) => g !== 0);
+  if (!hasCustomEq) return; // Native direct playback — zero Web Audio noise or distortion
   try {
     if (!audioCtx) {
       const AC =
@@ -207,17 +214,24 @@ function ensureGraph(el: HTMLAudioElement) {
         if (f.type === 'peaking') f.Q.value = 1.0;
         return f;
       });
-      compNode = audioCtx.createDynamicsCompressor();
-      analyserNode = audioCtx.createAnalyser();
-      analyserNode.fftSize = 128;
-      analyserNode.smoothingTimeConstant = 0.8;
-      hpNode.connect(eqNodes[0]);
-      for (let i = 0; i < eqNodes.length - 1; i++) {
-        eqNodes[i].connect(eqNodes[i + 1]);
-      }
-      eqNodes[eqNodes.length - 1].connect(analyserNode);
-      analyserNode.connect(compNode);
-      compNode.connect(audioCtx.destination);
+       compNode = audioCtx.createDynamicsCompressor();
+       lowPassNode = audioCtx.createBiquadFilter();
+       lowPassNode.type = 'lowpass';
+       lowPassNode.frequency.value = 12000;
+       lowPassNode.Q.value = 0.707; // Removes background digital hiss & codec noise
+
+       analyserNode = audioCtx.createAnalyser();
+       analyserNode.fftSize = 128;
+       analyserNode.smoothingTimeConstant = 0.8;
+
+       hpNode.connect(eqNodes[0]);
+       for (let i = 0; i < eqNodes.length - 1; i++) {
+         eqNodes[i].connect(eqNodes[i + 1]);
+       }
+       eqNodes[eqNodes.length - 1].connect(lowPassNode);
+       lowPassNode.connect(analyserNode);
+       analyserNode.connect(compNode);
+       compNode.connect(audioCtx.destination);
       applyEqGains();
     }
     if (audioCtx.state === 'suspended') {
@@ -567,18 +581,35 @@ async function resolveStream(
     return {
       url: song.streamUrl,
       proxyUrl: song.proxyUrl,
-      qualityLabel: song.audioQuality || '~160kbps Opus (High)',
+      qualityLabel: song.audioQuality || '~192kbps Opus (Best)',
       source: song.source,
       mimeType: song.mimeType || 'audio/mp4',
       resolvedQuality: song.resolvedQuality,
     };
+  }
+  // HI-FI path: try Deezer FLAC first when enabled and not in saver mode.
+  if (useSettingsStore.getState().hiFi && qualityPref !== 'saver') {
+    try {
+      const flacResult = await resolveDeezerFlac(song.title, song.artist);
+      if (flacResult) {
+        return {
+          url: flacResult.streamUrl,
+          qualityLabel: flacResult.qualityLabel || 'FLAC Lossless (1411kbps)',
+          source: flacResult.source || 'Deezer HI-FI',
+          mimeType: flacResult.mimeType || 'audio/flac',
+          resolvedQuality: qualityPref,
+        };
+      }
+    } catch {
+      // Fall through to YouTube/Saavn
+    }
   }
   const details = await getYouTubeStreamDetails(song.id, song.title, song.artist, qualityPref);
   if (details?.streamUrl) {
     return {
       url: details.streamUrl,
       proxyUrl: details.proxyUrl || song.proxyUrl,
-      qualityLabel: details.qualityLabel || '~160kbps Opus (High)',
+      qualityLabel: details.qualityLabel || '~192kbps Opus (Best)',
       source: details.source || song.source,
       mimeType: details.mimeType || 'audio/mp4',
       resolvedQuality: qualityPref,

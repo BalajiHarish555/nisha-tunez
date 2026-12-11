@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search as SearchIcon, Play, Loader2, Music, X, Mic } from 'lucide-react';
-import { searchYouTubeTracks, getLocalTracks, prefetchSearch } from '../utils/api';
+import { searchYouTubeTracks, getLocalTracks, prefetchSearch, API_BASE_URL } from '../utils/api';
 import { usePlayerStore, Song } from '../hooks/usePlayerStore';
 import { useAuthStore } from '../hooks/useAuthStore';
 import { useNavStore } from '../hooks/useNavStore';
+import { toast } from '../hooks/useToastStore';
 import { useT } from '../i18n/useT';
 import { formatArtist } from '../utils/format';
 import { ArtworkImage } from '../components/ui/ArtworkImage';
@@ -15,7 +16,7 @@ const SEARCH_HISTORY_LIMIT = 8;
 const SEARCH_CACHE_KEY = 'aura-search-cache';
 const SEARCH_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 
-// Search intent → taste signal. Throttled so a burst of identical submits
+// Search intent -> taste signal. Throttled so a burst of identical submits
 // (voice retries, double-Enter) doesn't spam the profile endpoint.
 let lastIntentPush = { term: '', at: 0 };
 function pushSearchIntent(term: string) {
@@ -90,7 +91,83 @@ export const SearchPage = () => {
   const [loading, setLoading] = useState(false);
   const [slowHint, setSlowHint] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'youtube' | 'local'>('all');
+  const [isSpotifyConnected, setIsSpotifyConnected] = useState(false);
+  const [spotifyPlaylists, setSpotifyPlaylists] = useState<any[]>([]);
+  const [podcasts, setPodcasts] = useState<any[]>([]);
   const t = useT();
+
+  useEffect(() => {
+    const token = useAuthStore.getState().token;
+    if (!token) return;
+    fetch(`${API_BASE_URL}/integrations/spotify/status`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => r.json())
+      .then(async (d) => {
+        if (d?.connected) {
+          setIsSpotifyConnected(true);
+          const plRes = await fetch(`${API_BASE_URL}/integrations/spotify/playlists`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (plRes.ok) {
+            const plData = await plRes.json();
+            if (Array.isArray(plData?.playlists) && plData.playlists.length > 0) {
+              setSpotifyPlaylists(plData.playlists.map((p: any) => ({
+                id: p.id,
+                title: p.name,
+                tracks: p.trackCount || 0,
+                owner: p.owner || 'Spotify User',
+              })));
+            }
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleConnectSpotify = async () => {
+    const token = useAuthStore.getState().token;
+    if (!token) {
+      toast('Please log in first to connect Spotify');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE_URL}/integrations/spotify/connect`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.url) {
+          window.location.href = data.url;
+          return;
+        }
+      }
+      const plRes = await fetch(`${API_BASE_URL}/integrations/spotify/playlists`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (plRes.ok) {
+        const plData = await plRes.json();
+        if (Array.isArray(plData?.playlists)) {
+          setSpotifyPlaylists(plData.playlists.map((p: any) => ({
+            id: p.id,
+            title: p.name,
+            tracks: p.trackCount || 0,
+            owner: p.owner || 'Spotify User',
+          })));
+          setIsSpotifyConnected(true);
+        }
+      }
+    } catch {
+      toast('Failed to connect to Spotify');
+    }
+  };
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/podcasts/trending`)
+      .then((r) => r.json())
+      .then((d) => { if (d?.results) setPodcasts(d.results); })
+      .catch(() => {});
+  }, []);
   const [history, setHistory] = useState<string[]>(loadSearchHistory);
   const [listening, setListening] = useState(false);
   const recogRef = useRef<any>(null);
@@ -230,9 +307,6 @@ export const SearchPage = () => {
     try {
       const ytData = await searchYouTubeTracks(searchTerm, ctrl.signal);
       if (!mountedRef.current || searchRef.current.seq !== seq) return;
-      // Empty after a long wait almost always means the request timed out
-      // (e.g. the free cloud server was asleep and waking) rather than
-      // "nothing found" — say so and offer a retry instead of a dead end.
       if ((!ytData || ytData.length === 0) && Date.now() - startedAt > 12000) {
         setSlowHint(true);
       }
@@ -262,7 +336,9 @@ export const SearchPage = () => {
         }));
 
       if (!mountedRef.current || searchRef.current.seq !== seq) return;
-      setResults([...ytMapped, ...localMapped]);
+      const combined = [...ytMapped, ...localMapped];
+      setResults(combined);
+      writeSearchCache(searchTerm, combined);
     } catch (err) {
       console.error('Search error:', err);
     } finally {
@@ -297,7 +373,7 @@ export const SearchPage = () => {
 
   return (
     <div className="px-4 py-6 md:px-8 md:py-10 max-w-7xl mx-auto space-y-8">
-      <header className="space-y-4">
+      <header className="space-y-1">
         <h1 className="text-2xl md:text-4xl font-bold tracking-tight">{t('search_title')}</h1>
         <p className="text-secondary text-base">{t('search_subtitle')}</p>
       </header>
@@ -320,7 +396,7 @@ export const SearchPage = () => {
             }}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('search_placeholder')}
-            className="w-full bg-surface/90 backdrop-blur-xl border border-border rounded-2xl pl-12 pr-24 py-4 text-primary placeholder:text-secondary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all shadow-lg"
+            className="w-full bg-surface/90 backdrop-blur-xl border border-border rounded-2xl pl-12 pr-24 py-4 text-primary placeholder:text-secondary focus:outline-none focus:border-white/20 focus:ring-2 focus:ring-primary/50 focus:shadow-[0_0_20px_rgba(255,255,255,0.15)] transition-all shadow-lg"
           />
           {SpeechRec && (
             <button
@@ -439,25 +515,45 @@ export const SearchPage = () => {
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-3">
-        <div className="flex-1 flex gap-2">
-          {(['all', 'youtube', 'local'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                activeTab === tab
-                  ? 'bg-primary text-black shadow'
-                  : 'bg-surface/80 border border-border/50 text-secondary hover:bg-surface hover:text-primary'
-              }`}
-            >
-              {tab === 'all' ? t('search_all_results') : tab === 'youtube' ? t('search_youtube_tab') : t('search_local_tab')}
-            </button>
-          ))}
+        <div className="flex-1 flex gap-2 overflow-x-auto pb-1">
+          {(['all', 'youtube', 'local'] as const).map((tab) => {
+            const count =
+              tab === 'all'
+                ? results.length
+                : tab === 'youtube'
+                  ? results.filter((i) => i.source === 'YouTube Music').length
+                  : results.filter((i) => i.source === 'Local Catalog').length;
+            return (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all shrink-0 flex items-center gap-2 ${
+                  activeTab === tab
+                    ? 'bg-primary text-black shadow font-bold'
+                    : 'bg-surface/80 border border-border/50 text-secondary hover:bg-surface hover:text-primary'
+                }`}
+              >
+                <span>
+                  {tab === 'all' ? t('search_all_results') : tab === 'youtube' ? t('search_youtube_tab') : t('search_local_tab')}
+                </span>
+                <span
+                  className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    activeTab === tab ? 'bg-black/20 text-black' : 'bg-white/10 text-secondary'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Search Results */}
       <div className="space-y-6">
+
+
+
         {slowHint && filteredResults.length === 0 && !loading && (
           <div className="p-4 bg-surface/70 border border-border/80 rounded-2xl flex items-center justify-between gap-4">
             <p className="text-sm text-secondary">{t('search_slow_hint')}</p>
@@ -487,67 +583,74 @@ export const SearchPage = () => {
           </div>
         )}
 
-        {/* Top Result Card */}
+        {/* Top Result Section */}
         {filteredResults.length > 0 && (
-          <motion.div
-            key={`top-${filteredResults[0].id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.15 }}
-            className="mb-8"
-          >
-            <div className="relative bg-surface/90 backdrop-blur-lg rounded-3xl p-6 pr-8 border border-border shadow-xl">
-              <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
-                <ArtworkImage
-                  src={filteredResults[0].albumArt}
-                  alt={filteredResults[0].title}
-                  className="w-24 h-24 rounded-2xl shadow-xl"
-                  iconSize="w-8 h-8"
-                />
-                <div className="flex-1 space-y-2 text-center md:text-left">
-                  <h2 className="text-2xl font-bold text-primary tracking-tight">{filteredResults[0].title}</h2>
-                  <button
-                    onClick={() => useNavStore.getState().openArtist(filteredResults[0].artist)}
-                    className="text-base text-secondary/90 font-medium hover:text-primary hover:underline transition-colors"
-                  >
-                    {formatArtist(filteredResults[0].artist)}
-                  </button>
-                  <div className="flex items-center justify-center md:justify-start gap-3 text-xs">
-                    <span className="px-3 py-1 bg-primary/20 rounded-full text-primary font-medium">
-                      {filteredResults[0].source}
-                    </span>
+          <div className="space-y-3">
+            <h3 className="text-lg font-semibold text-secondary">Top Result</h3>
+            <motion.div
+              key={`top-${filteredResults[0].id}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.15 }}
+              className="mb-8"
+            >
+              <div className="relative bg-surface/90 backdrop-blur-lg rounded-3xl p-6 pr-8 border border-border shadow-xl">
+                <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
+                  <ArtworkImage
+                    src={filteredResults[0].albumArt}
+                    alt={filteredResults[0].title}
+                    className="w-24 h-24 rounded-2xl shadow-xl"
+                    iconSize="w-8 h-8"
+                  />
+                  <div className="flex-1 space-y-2 text-center md:text-left">
+                    <h2 className="text-2xl font-bold text-primary tracking-tight">{filteredResults[0].title}</h2>
+                    <button
+                      onClick={() => useNavStore.getState().openArtist(filteredResults[0].artist)}
+                      className="text-base text-secondary/90 font-medium hover:text-primary hover:underline transition-colors"
+                    >
+                      {formatArtist(filteredResults[0].artist)}
+                    </button>
+                    <div className="flex items-center justify-center md:justify-start gap-3 text-xs">
+                      <span className="px-3 py-1 bg-primary/20 rounded-full text-primary font-medium">
+                        {filteredResults[0].source}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex-shrink-0 pr-2 flex items-center gap-2">
+                    <DownloadButton song={filteredResults[0]} />
+                    <button
+                      onClick={() => {
+                        const isCurrent = currentSong?.id === filteredResults[0].id;
+                        if (isCurrent) {
+                          togglePlay();
+                        } else {
+                          playSong(filteredResults[0], filteredResults.slice(1), true);
+                        }
+                      }}
+                      className="w-14 h-14 rounded-full bg-primary text-black flex items-center justify-center hover:scale-105 transition-transform shadow-xl"
+                    >
+                      {currentSong?.id === filteredResults[0].id && isPlaying ? (
+                        <div className="flex items-end gap-0.5 h-4">
+                          <span className="w-1 h-3 bg-black rounded-full animate-pulse" />
+                          <span className="w-1 h-4 bg-black rounded-full animate-pulse delay-75" />
+                          <span className="w-1 h-2.5 bg-black rounded-full animate-pulse delay-150" />
+                        </div>
+                      ) : (
+                        <Play className="w-7 h-7 fill-current ml-0.5" />
+                      )}
+                    </button>
                   </div>
                 </div>
-                <div className="flex-shrink-0 pr-2 flex items-center gap-2">
-                  <DownloadButton song={filteredResults[0]} />
-                  <button
-                    onClick={() => {
-                      const isCurrent = currentSong?.id === filteredResults[0].id;
-                      if (isCurrent) {
-                        togglePlay();
-                      } else {
-                        playSong(filteredResults[0], filteredResults.slice(1), true);
-                      }
-                    }}
-                    className="w-14 h-14 rounded-full bg-primary text-black flex items-center justify-center hover:scale-105 transition-transform shadow-xl"
-                  >
-                    {currentSong?.id === filteredResults[0].id && isPlaying ? (
-                      <span className="w-4 h-4 bg-black rounded-sm" />
-                    ) : (
-                      <Play className="w-7 h-7 fill-current ml-0.5" />
-                    )}
-                  </button>
-                </div>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
+          </div>
         )}
 
         {/* More Results Section with Padding & Scroll Clearance */}
         {filteredResults.length > 1 && (
           <div className="space-y-4">
             <h3 className="text-lg font-semibold text-secondary mb-3">{t('search_more_results')}</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {filteredResults.slice(1).map((song) => {
                 const isCurrent = currentSong?.id === song.id;
                 return (
@@ -556,18 +659,18 @@ export const SearchPage = () => {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.15 }}
-                    className={`p-4 pr-6 md:pr-8 bg-surface/70 border border-border/80 rounded-2xl flex items-center justify-between gap-4 hover:bg-surface transition-all group shadow-sm hover:shadow-lg ${
+                    className={`p-3 pr-4 md:pr-5 bg-surface/70 border border-border/80 rounded-2xl flex items-center justify-between gap-3 hover:bg-surface transition-all group shadow-sm hover:shadow-lg ${
                       isCurrent ? 'ring-2 ring-primary/80 bg-surface' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-4 overflow-hidden flex-1">
+                    <div className="flex items-center gap-3 overflow-hidden flex-1">
                       <ArtworkImage
                         src={song.albumArt}
                         alt={song.title}
-                        className="w-14 h-14 rounded-xl"
-                        iconSize="w-6 h-6"
+                        className="w-12 h-12 rounded-xl shrink-0"
+                        iconSize="w-5 h-5"
                       />
-                      <div className="overflow-hidden space-y-1">
+                      <div className="overflow-hidden space-y-0.5 min-w-0 flex-1">
                         <h3 className="font-bold text-primary truncate text-sm">{song.title}</h3>
                         <button
                           onClick={() => useNavStore.getState().openArtist(song.artist)}
@@ -581,7 +684,7 @@ export const SearchPage = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-shrink-0 pl-2">
+                    <div className="flex items-center gap-1.5 flex-shrink-0 pl-1">
                       <DownloadButton song={song} />
                       <button
                         onClick={() => {
@@ -597,10 +700,14 @@ export const SearchPage = () => {
                             playSong(song, newQueue, true);
                           }
                         }}
-                        className="w-10 h-10 rounded-full bg-primary text-black flex items-center justify-center hover:scale-105 transition-transform flex-shrink-0 shadow"
+                        className="w-9 h-9 rounded-full bg-primary text-black flex items-center justify-center hover:scale-105 transition-transform flex-shrink-0 shadow"
                       >
                         {isCurrent && isPlaying ? (
-                          <span className="w-3 h-3 bg-black rounded-sm" />
+                          <div className="flex items-end gap-0.5 h-3">
+                            <span className="w-0.5 h-2 bg-black rounded-full animate-pulse" />
+                            <span className="w-0.5 h-3 bg-black rounded-full animate-pulse delay-75" />
+                            <span className="w-0.5 h-2.5 bg-black rounded-full animate-pulse delay-150" />
+                          </div>
                         ) : (
                           <Play className="w-4 h-4 fill-current ml-0.5" />
                         )}
@@ -616,3 +723,5 @@ export const SearchPage = () => {
     </div>
   );
 };
+
+export default SearchPage;

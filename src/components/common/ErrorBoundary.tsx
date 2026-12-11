@@ -46,9 +46,21 @@ export class ErrorBoundary extends Component<Props, State> {
             <p className="text-sm text-zinc-400">
               {t('error_body')}
             </p>
+            {this.state.error && (
+              <div className="p-3 bg-black/40 border border-red-500/20 rounded-xl text-left text-xs font-mono text-red-300 overflow-auto max-h-40">
+                <p className="font-bold">{this.state.error.toString()}</p>
+                <pre className="mt-1 whitespace-pre-wrap">{this.state.error.stack}</pre>
+              </div>
+            )}
             <div className="flex gap-3 justify-center">
               <button
-                onClick={() => this.setState({ hasError: false, error: undefined })}
+                onClick={() => {
+                  if (/dynamically imported module|failed to fetch/i.test(this.state.error?.message || '')) {
+                    window.location.reload();
+                  } else {
+                    this.setState({ hasError: false, error: undefined });
+                  }
+                }}
                 className="px-6 py-2.5 bg-white/10 border border-white/15 text-white font-semibold rounded-xl hover:bg-white/15 transition-all"
               >
                 {t('error_retry')}

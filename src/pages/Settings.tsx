@@ -4,6 +4,7 @@ import { useSettingsStore, clearAppData, AudioQualityPref, ACCENTS, LyricSize } 
 import { usePlayerStore } from '../hooks/usePlayerStore';
 import { useT } from '../i18n/useT';
 import { useLibraryStore } from '../hooks/useLibraryStore';
+import { useShowMandala } from '../components/player/mandalaStore';
 import { API_BASE_URL } from '../utils/api';
 import { EQ_FREQS, EQ_PRESETS, formatFreq } from '../audio/dsp';
 
@@ -111,6 +112,8 @@ export const SettingsPage = () => {
   const {
     audioQuality,
     setAudioQuality,
+    hiFi,
+    setHiFi,
     autoplayNext,
     setAutoplayNext,
     karaokeAutoscroll,
@@ -130,14 +133,19 @@ export const SettingsPage = () => {
     setNormalizeLoudness,
     crossfadeSec,
     setCrossfadeSec,
+    mandalaIntensity,
+    setMandalaIntensity,
+    mandalaSpeed,
+    setMandalaSpeed,
     clearKaraokeOffsets,
     localUsageBytes,
     lang,
     setLang,
   } = useSettingsStore();
   const refreshEq = usePlayerStore((s) => s.refreshEq);
+  const { showMandala, setShowMandala } = useShowMandala();
   const t = useT();
-  const { playlists } = useLibraryStore();
+  const playlists = useLibraryStore((s) => s.playlists);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [backend, setBackend] = useState<{ ok: boolean; ms: number } | null>(null);
@@ -342,6 +350,13 @@ export const SettingsPage = () => {
           </div>
         </div>
         <Row
+          label={t('settings_hifi')}
+          hint={t('settings_hifi_hint')}
+          control={
+            <Toggle on={hiFi} onChange={setHiFi} label={t('settings_hifi')} />
+          }
+        />
+        <Row
           label={t('settings_autoplay')}
           hint={t('settings_autoplay_hint')}
           control={
@@ -513,6 +528,49 @@ export const SettingsPage = () => {
             <Toggle on={glow} onChange={setGlow} label={t('settings_glow')} />
           }
         />
+        <Row
+          label="Mandala Art"
+          hint="Show ornamental gold mandala behind cover art in Now Playing"
+          control={
+            <Toggle on={showMandala} onChange={setShowMandala} label="Mandala Art" />
+          }
+        />
+        {showMandala && (
+          <div className="space-y-4 pt-2 px-1">
+            <div className="py-3 px-4 bg-white/5 border border-white/10 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-white">Mandala Intensity</span>
+                <span className="text-xs font-mono text-amber-400">{Math.round((mandalaIntensity || 1.0) * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0.5"
+                max="2.0"
+                step="0.1"
+                value={mandalaIntensity || 1.0}
+                onChange={(e) => setMandalaIntensity(parseFloat(e.target.value))}
+                className="w-full h-2 accent-amber-500 cursor-pointer rounded-lg bg-white/10"
+                aria-label="Mandala Intensity"
+              />
+            </div>
+            <div className="py-3 px-4 bg-white/5 border border-white/10 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-white">Rotation Speed</span>
+                <span className="text-xs font-mono text-amber-400">{Math.round((mandalaSpeed || 1.0) * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0.2"
+                max="3.0"
+                step="0.1"
+                value={mandalaSpeed || 1.0}
+                onChange={(e) => setMandalaSpeed(parseFloat(e.target.value))}
+                className="w-full h-2 accent-amber-500 cursor-pointer rounded-lg bg-white/10"
+                aria-label="Rotation Speed"
+              />
+            </div>
+          </div>
+        )}
       </Section>
 
       <Section
@@ -686,7 +744,7 @@ export const SettingsPage = () => {
           control={
             <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 text-zinc-300">
               <Info className="w-3.5 h-3.5" />
-              Yazh Isai 1.0.0
+               Nisha Tunez 1.0.0
             </span>
           }
         />

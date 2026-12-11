@@ -468,10 +468,16 @@ svg.animate-spin {
   transition: all 0.2s ease;
 }
 
-.tab-btn.active,
+.tab-btn.active {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 15px rgba(255, 255, 255, 0.4) !important;
+}
+
 .tab-btn:hover {
-  background: #ffffff;
-  color: #000000;
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
 }
 
 /* Playlist action bar + primary buttons */
@@ -872,4 +878,681 @@ svg.animate-spin {
   .flow-xfade-in { animation: none; opacity: 1; }
   /* Outgoing layer vanishes immediately — static palette swap, no crossfade. */
   .flow-xfade-out { animation: none; opacity: 0; }
+}
+
+/* Fix browser text selection highlight so it stays high-contrast */
+*,
+*::selection,
+*::-moz-selection,
+::selection,
+::-moz-selection {
+  background: rgba(255, 224, 150, 0.28) !important;
+  color: #fff8e7 !important;
+}
+
+/* Keep artist links bright and legible across all states */
+.now-playing-artists a,
+.now-playing-artists button {
+  color: rgba(255, 255, 255, 0.78);
+  transition: color 150ms ease;
+}
+
+.now-playing-artists button:hover,
+.now-playing-artists button:focus-visible {
+  color: #ffffff;
+}
+
+.flower-play-btn {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.flower-play-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.35));
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flower-play-btn:hover .flower-play-bg {
+  transform: scale(1.06);
+}
+
+.flower-play-btn:active .flower-play-bg {
+  transform: scale(0.95);
+}
+
+.flower-play-btn.is-playing .flower-play-bg {
+  animation: flowerSpin 20s linear infinite;
+}
+
+.flower-play-glyph {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flower-play-btn:not(.is-playing) .flower-play-glyph {
+  transform: translateX(1.8px);
+}
+
+@keyframes flowerSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.yazh-now-playing-stage {
+  --beat: 0;
+  --spin-deg: 0deg;
+  --hue-shift: 0deg;
+  --glow-1: 217, 119, 6;
+  --glow-2: 146, 64, 14;
+  --mandala-stroke: #fbbf24;
+
+  background-color: #070709;
+  background-image:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(var(--glow-1), calc(0.36 + var(--beat) * 0.2)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(var(--glow-2), calc(0.28 + var(--beat) * 0.16)),
+      transparent 75%
+    );
+}
+
+.yazh-mandala-spinner {
+  position: absolute;
+  width: 138%;
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+  color: var(--mandala-stroke);
+  opacity: calc(0.55 + var(--beat) * 0.38);
+  filter:
+    hue-rotate(var(--hue-shift))
+    drop-shadow(0 0 calc(8px + var(--beat) * 14px) rgba(var(--glow-1), 0.65));
+  transform:
+    translate3d(0, 0, 0)
+    rotate(var(--spin-deg))
+    scale(calc(1 + var(--beat) * 0.06));
+  will-change: transform, opacity, filter;
+}
+
+.megam-stage {
+  --beat: 0;
+  --spin-deg: 0deg;
+  --hue-shift: 0deg;
+  --glow-1: 217, 119, 6;
+  --glow-2: 120, 53, 15;
+  --mandala-stroke: #f59e0b;
+
+  background-color: #070709;
+  background-image:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(var(--glow-1), calc(0.36 + var(--beat) * 0.2)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(var(--glow-2), calc(0.28 + var(--beat) * 0.16)),
+      transparent 75%
+    );
+  transition: background 450ms ease;
+}
+
+.megam-mandala {
+  color: var(--mandala-stroke, #f59e0b);
+  opacity: calc(0.6 + var(--beat) * 0.35);
+  filter:
+    hue-rotate(var(--hue-shift))
+    drop-shadow(0 0 calc(8px + var(--beat) * 14px) rgba(var(--glow-1, 217, 119, 6), 0.65));
+  transform:
+    translate3d(0, 0, 0)
+    rotate(var(--spin-deg))
+    scale(calc(1 + var(--beat) * 0.055));
+  will-change: transform, opacity, filter;
+}
+
+.kanaa-stage {
+  --beat: 0;
+  --spin-deg: 0deg;
+  --hue-shift: 0deg;
+  --glow-1: 217, 119, 6;
+  --glow-2: 120, 53, 15;
+  --mandala-stroke: #fbbf24;
+
+  background-color: #070709;
+  background-image:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(var(--glow-1), calc(0.36 + var(--beat) * 0.2)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(var(--glow-2), calc(0.28 + var(--beat) * 0.16)),
+      transparent 75%
+    );
+  transition: background 450ms ease;
+}
+
+.kanaa-mandala {
+  color: var(--mandala-stroke, #fbbf24);
+  opacity: calc(0.6 + var(--beat) * 0.35);
+  filter:
+    hue-rotate(var(--hue-shift))
+    drop-shadow(0 0 calc(8px + var(--beat) * 14px) rgba(var(--glow-1, 217, 119, 6), 0.65));
+  transform:
+    translate3d(0, 0, 0)
+    rotate(var(--spin-deg))
+    scale(calc(1 + var(--beat) * 0.055));
+  will-change: transform, opacity, filter;
+}
+
+.kanaa-final-stage {
+  --beat: 0;
+  --spin-deg: 0deg;
+  --hue-shift: 0deg;
+  --glow-1: 225, 29, 72;
+  --glow-2: 120, 53, 15;
+  --mandala-color: #fb7185;
+
+  background-color: #070709;
+  background-image:
+    radial-gradient(
+      circle at 50% 36%,
+      rgba(var(--glow-1), calc(0.32 + var(--beat) * 0.18)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 48%,
+      rgba(var(--glow-2), calc(0.24 + var(--beat) * 0.14)),
+      transparent 76%
+    );
+  transition: background-image 450ms ease;
+}
+
+.kanaa-final-mandala {
+  color: var(--mandala-color);
+  opacity: calc(0.62 + var(--beat) * 0.34);
+  filter:
+    hue-rotate(var(--hue-shift))
+    drop-shadow(0 0 calc(8px + var(--beat) * 12px) rgba(var(--glow-1), 0.55));
+  transform:
+    translate3d(0, 0, 0)
+    rotate(var(--spin-deg))
+    scale(calc(1 + var(--beat) * 0.045));
+  will-change: transform, opacity, filter;
+}
+
+.kanaa-live-stage {
+  --beat: 0;
+  --spin-deg: 0deg;
+  --hue-shift: 0deg;
+  --glow-1: 225, 29, 72;    /* Rose-crimson glow */
+  --glow-2: 146, 64, 14;    /* Warm bronze depth */
+  --mandala-stroke: #fb7185;
+
+  background-color: #070709;
+  background-image:
+    radial-gradient(
+      circle at 50% 36%,
+      rgba(var(--glow-1), calc(0.32 + var(--beat) * 0.18)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 48%,
+      rgba(var(--glow-2), calc(0.24 + var(--beat) * 0.14)),
+      transparent 76%
+    );
+  transition: background-image 450ms ease;
+}
+
+.kanaa-live-mandala {
+  color: var(--mandala-stroke, #fb7185);
+  opacity: calc(0.62 + var(--beat) * 0.34);
+  filter:
+    hue-rotate(var(--hue-shift))
+    drop-shadow(0 0 calc(8px + var(--beat) * 12px) rgba(var(--glow-1), 0.55));
+  transform:
+    translate3d(0, 10px, 0)
+    rotate(var(--spin-deg))
+    scale(calc(0.94 + var(--beat) * 0.045));
+  will-change: transform, opacity, filter;
+}
+
+.kan-irandil-stage {
+  --beat: 0;
+  --spin-deg: 0deg;
+  --hue-shift: 0deg;
+  --glow-1: 219, 39, 119;    /* Rose-magenta accent */
+  --glow-2: 120, 53, 15;     /* Warm bronze depth */
+  --mandala-color: #f472b6;
+
+  background-color: #070709;
+  background-image:
+    radial-gradient(
+      circle at 50% 36%,
+      rgba(var(--glow-1), calc(0.28 + var(--beat) * 0.16)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 48%,
+      rgba(var(--glow-2), calc(0.24 + var(--beat) * 0.14)),
+      transparent 76%
+    );
+  transition: background-image 450ms ease;
+}
+
+.kan-irandil-mandala {
+  color: var(--mandala-color);
+  opacity: calc(0.62 + var(--beat) * 0.34);
+  filter:
+    hue-rotate(var(--hue-shift))
+    drop-shadow(0 0 calc(8px + var(--beat) * 12px) rgba(var(--glow-1), 0.55));
+  transform:
+    translate3d(0, 12px, 0)
+    rotate(var(--spin-deg))
+    scale(calc(0.94 + var(--beat) * 0.045));
+  will-change: transform, opacity, filter;
+}
+
+.yazh-now-playing-stage {
+  --beat: 0;
+  --spin-deg: 0deg;
+  --hue-shift: 0deg;
+  --glow-1: 217, 119, 6;
+  --glow-2: 146, 64, 14;
+  --mandala-color: #fbbf24;
+
+  position: relative;
+  min-height: 100%;
+  background-color: #070709; /* Solid dark base prevents page bleed-through */
+  background-image:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(var(--glow-1), calc(0.36 + var(--beat) * 0.2)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 48%,
+      rgba(var(--glow-2), calc(0.28 + var(--beat) * 0.16)),
+      transparent 76%
+    );
+  transition: background-image 500ms ease;
+}
+
+.yazh-cover-anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yazh-song-mandala {
+  position: absolute;
+  width: 132%;
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+  color: var(--mandala-color);
+  opacity: calc(0.62 + var(--beat) * 0.34);
+  filter:
+    hue-rotate(var(--hue-shift))
+    drop-shadow(0 0 calc(8px + var(--beat) * 14px) rgba(var(--glow-1), 0.6));
+  transform:
+    translate3d(0, 10px, 0)
+    rotate(var(--spin-deg))
+    scale(calc(0.95 + var(--beat) * 0.05));
+  transition: color 450ms ease;
+  will-change: transform, opacity, filter;
+}
+
+/* Docked right-hand panel */
+.yazh-player-panel--docked {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: #070709;
+  overflow-y: auto;
+}
+
+/* True full-screen Now Playing view */
+.yazh-player-panel--fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #070709;
+  background-image:
+    radial-gradient(
+      circle at 50% 34%,
+      rgba(var(--glow-1), calc(0.38 + var(--beat) * 0.2)),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 48%,
+      rgba(var(--glow-2), calc(0.28 + var(--beat) * 0.16)),
+      transparent 76%
+    );
+  overflow: hidden;
+}
+
+.yazh-player-panel--fullscreen .yazh-cover-wrap {
+  position: relative;
+  width: min(360px, 72vw);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  overflow: visible; /* Keeps the rotating mandala visible around the cover */
+}
+
+.yazh-cover-stage {
+  position: relative;
+  width: min(280px, 66vw);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.yazh-cover-stage img.yazh-cover-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+
+.yazh-mandala-ring {
+  position: absolute;
+  z-index: 1;
+  width: 126%;
+  height: 126%;
+  pointer-events: none;
+  opacity: calc(0.58 + var(--beat, 0) * 0.34);
+  filter:
+    hue-rotate(var(--hue-shift, 0deg))
+    drop-shadow(0 0 calc(8px + var(--beat, 0) * 14px) rgba(245, 158, 11, 0.45));
+  transform:
+    rotate(var(--spin-deg, 0deg))
+    scale(calc(0.96 + var(--beat, 0) * 0.045));
+  will-change: transform, opacity, filter;
+}
+
+.yazh-artwork-stage {
+  position: relative;
+  width: min(290px, 68vw);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  margin: 0 auto;
+}
+
+.yazh-artwork-stage img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.yazh-gold-mandala {
+  position: absolute;
+  z-index: 1;
+  width: 168%;
+  height: 168%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: calc(0.72 + var(--beat, 0) * 0.24);
+  filter:
+    hue-rotate(var(--hue-shift, 0deg))
+    drop-shadow(0 0 calc(8px + var(--beat, 0) * 14px) rgba(245, 158, 11, 0.45));
+  transform:
+    rotate(var(--spin-deg, 0deg))
+    scale(calc(0.97 + var(--beat, 0) * 0.04));
+  will-change: transform, opacity, filter;
+}
+
+.yazh-force-mandala-wrap {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 420px !important;
+  height: 420px !important;
+  max-width: 90vw !important;
+  max-height: 90vw !important;
+  margin: 0 auto 16px !important;
+  overflow: visible !important;
+  isolation: isolate !important;
+}
+
+.yazh-force-mandala-svg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+  opacity: 0.92 !important;
+  display: block !important;
+}
+
+.yazh-force-mandala-wrap > img,
+.yazh-force-mandala-wrap > .yazh-cover-img {
+  position: relative !important;
+  z-index: 2 !important;
+  width: 240px !important;
+  height: 240px !important;
+  border-radius: 20px !important;
+  object-fit: cover !important;
+}
+
+.yazh-np-artwork-wrap {
+  position: relative;
+  margin-top: 18px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.yazh-np-title {
+  position: relative;
+  z-index: 3;
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+}
+
+.yazh-queue-badge {
+  top: 6px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 18px;
+}
+
+.yazh-np-artwork-stage {
+  position: relative;
+  margin: 30px auto 18px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.yazh-np-mandala {
+  width: 124%;
+  height: 124%;
+  pointer-events: none;
+}
+
+.yazh-np-queue-badge {
+  top: 6px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 18px;
+}
+
+.yazh-np-cover-box {
+  position: relative;
+  width: min(440px, 88vw);
+  aspect-ratio: 1 / 1;
+  margin: 10px auto 12px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.yazh-centered-mandala-svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%) rotate(var(--spin-deg, 0deg))
+    scale(calc(0.97 + var(--beat, 0) * 0.04));
+  transform-origin: 50% 50%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.yazh-cover-stage {
+  position: relative;
+  width: min(270px, 58vw);
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  margin: 8px auto;
+}
+
+.yazh-mandala-backdrop {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 148%;
+  height: 148%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yazh-mandala-spin {
+  width: 100%;
+  height: 100%;
+  animation: yazhMandalaSpin var(--spin-dur, 24s) linear infinite;
+  animation-play-state: var(--spin-state, running);
+  transform-origin: 50% 50%;
+}
+
+@keyframes yazhMandalaSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.yazh-cover-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  object-fit: cover;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75);
+}
+
+.yazh-np-cover-wrapper {
+  position: relative;
+  width: min(305px, 64vw);
+  aspect-ratio: 1 / 1;
+  margin: 22px auto 22px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.yazh-mood-mandala-host {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 158%;
+  height: 158%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.yazh-mood-mandala-spinner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: yazhMoodSpin var(--mandala-spin-sec, 28s) linear infinite;
+  animation-play-state: var(--mandala-play-state, running);
+  transform-origin: 50% 50%;
+}
+
+@keyframes yazhMoodSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.yazh-np-cover-image {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78);
+}
+
+[data-mandala-hidden="true"] .yazh-centered-mandala-svg,
+[data-mandala-hidden="true"] [class*="mandala"] {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }

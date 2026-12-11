@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { applyEqGains } from './usePlayerStore';
 
 import type { Lang } from '../i18n/strings';
 import {
@@ -9,6 +10,7 @@ import {
 } from '../audio/dsp';
 
 export type AudioQualityPref = 'best' | 'saver';
+export type ThemePref = 'dark' | 'light';
 export type AccentId = 'frost' | 'green' | 'violet' | 'rose' | 'sky';
 export type LyricSize = 's' | 'm' | 'l';
 
@@ -36,6 +38,8 @@ export type EqGains = number[];
 
 interface PersistedSettings {
   audioQuality: AudioQualityPref;
+  /** When true, attempts Deezer HI-FI FLAC streams before falling back to YouTube/Saavn. */
+  hiFi: boolean;
   /** Advance to the next queue item automatically when a track ends.
    *  Default ON (classic behaviour); OFF stops after each track. Explicit
    *  next/prev taps and Reels swipe-advance are unaffected. */
@@ -47,7 +51,15 @@ interface PersistedSettings {
   eqGains: EqGains;
   eqPreset: string;
   normalizeLoudness: boolean;
-  crossfadeSec: number;
+  studioMasterUpscaler: boolean;
+   spatialAudio: boolean;
+   crystalClarity: boolean;
+   showMandala: boolean;
+   beatReactiveColors: boolean;
+   mandalaIntensity: number;
+   mandalaSpeed: number;
+   mandalaColorMode: string;
+   crossfadeSec: number;
   lang: Lang;
   displayName: string;
   favoriteMoods: string[];
@@ -65,9 +77,10 @@ function clampDb(v: unknown): number {
 const VALID_ACCENTS: AccentId[] = ['frost', 'green', 'violet', 'rose', 'sky'];
 
 function loadSettings(): PersistedSettings {
-  const fallback: PersistedSettings = {
-    audioQuality: 'best',
-    autoplayNext: true,
+    const fallback: PersistedSettings = {
+      audioQuality: 'best',
+      hiFi: true,
+      autoplayNext: true,
     karaokeAutoscroll: true,
     accent: 'frost',
     glow: true,
@@ -75,6 +88,14 @@ function loadSettings(): PersistedSettings {
     eqGains: new Array(10).fill(0),
     eqPreset: 'flat',
     normalizeLoudness: false,
+    studioMasterUpscaler: true,
+    spatialAudio: false,
+    crystalClarity: false,
+    showMandala: true,
+    beatReactiveColors: true,
+    mandalaIntensity: 1.0,
+    mandalaSpeed: 1.0,
+    mandalaColorMode: 'golden',
     crossfadeSec: 3,
     lang: 'en',
     displayName: '',
@@ -104,6 +125,7 @@ function loadSettings(): PersistedSettings {
           : 3;
     return {
       audioQuality: parsed.audioQuality === 'saver' ? 'saver' : 'best',
+      hiFi: parsed.hiFi === true,
       autoplayNext: parsed.autoplayNext !== false,
       karaokeAutoscroll: parsed.karaokeAutoscroll !== false,
       accent: VALID_ACCENTS.includes(parsed.accent as AccentId) ? (parsed.accent as AccentId) : 'frost',
@@ -117,8 +139,16 @@ function loadSettings(): PersistedSettings {
       // Default OFF: the compressor alters dynamics/transients on every
       // track. Users who want consistent volume can opt in; fidelity is
       // the right default for a music app.
-      normalizeLoudness: parsed.normalizeLoudness === true,
-      crossfadeSec,
+       normalizeLoudness: parsed.normalizeLoudness === true,
+       studioMasterUpscaler: parsed.studioMasterUpscaler !== false,
+       spatialAudio: parsed.spatialAudio === true,
+       crystalClarity: parsed.crystalClarity === true,
+       showMandala: parsed.showMandala !== false,
+       beatReactiveColors: parsed.beatReactiveColors !== false,
+       mandalaIntensity: typeof parsed.mandalaIntensity === 'number' ? Math.max(0.5, Math.min(2.0, parsed.mandalaIntensity)) : 1.0,
+       mandalaSpeed: typeof parsed.mandalaSpeed === 'number' ? Math.max(0.2, Math.min(3.0, parsed.mandalaSpeed)) : 1.0,
+       mandalaColorMode: typeof parsed.mandalaColorMode === 'string' ? parsed.mandalaColorMode : 'golden',
+       crossfadeSec,
       lang: parsed.lang === 'ta' ? 'ta' : 'en',
       displayName: typeof parsed.displayName === 'string' ? parsed.displayName.slice(0, 40) : '',
       favoriteMoods: Array.isArray(parsed.favoriteMoods)
@@ -145,11 +175,12 @@ function saveSettings(s: PersistedSettings) {
   }
 }
 
-function snapshot(get: () => SettingsState): PersistedSettings {
-  const s = get();
-  return {
-    audioQuality: s.audioQuality,
-    autoplayNext: s.autoplayNext,
+  function snapshot(get: () => SettingsState): PersistedSettings {
+    const s = get();
+    return {
+      audioQuality: s.audioQuality,
+      hiFi: s.hiFi,
+      autoplayNext: s.autoplayNext,
     karaokeAutoscroll: s.karaokeAutoscroll,
     accent: s.accent,
     glow: s.glow,
@@ -157,6 +188,14 @@ function snapshot(get: () => SettingsState): PersistedSettings {
     eqGains: [...s.eqGains],
     eqPreset: s.eqPreset,
     normalizeLoudness: s.normalizeLoudness,
+    studioMasterUpscaler: s.studioMasterUpscaler,
+    spatialAudio: s.spatialAudio,
+    crystalClarity: s.crystalClarity,
+    showMandala: s.showMandala,
+    beatReactiveColors: s.beatReactiveColors,
+    mandalaIntensity: s.mandalaIntensity,
+    mandalaSpeed: s.mandalaSpeed,
+    mandalaColorMode: s.mandalaColorMode,
     crossfadeSec: s.crossfadeSec,
     lang: s.lang,
     displayName: s.displayName,
@@ -169,6 +208,7 @@ function snapshot(get: () => SettingsState): PersistedSettings {
 
 interface SettingsState extends PersistedSettings {
   setAudioQuality: (q: AudioQualityPref) => void;
+  setHiFi: (on: boolean) => void;
   setAutoplayNext: (on: boolean) => void;
   setKaraokeAutoscroll: (on: boolean) => void;
   setAccent: (a: AccentId) => void;
@@ -178,7 +218,13 @@ interface SettingsState extends PersistedSettings {
   setEqPreset: (id: string) => void;
   resetEq: () => void;
   setNormalizeLoudness: (on: boolean) => void;
+  setStudioMasterUpscaler: (on: boolean) => void;
   setCrossfadeSec: (sec: number) => void;
+  setShowMandala: (on: boolean) => void;
+  setBeatReactiveColors: (on: boolean) => void;
+  setMandalaIntensity: (v: number) => void;
+  setMandalaSpeed: (v: number) => void;
+  setMandalaColorMode: (m: string) => void;
   setLang: (lang: Lang) => void;
   setDisplayName: (name: string) => void;
   toggleFavoriteMood: (id: string) => void;
@@ -238,6 +284,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     saveSettings(snapshot(get));
   },
 
+  setHiFi: (hiFi) => {
+    set({ hiFi });
+    saveSettings(snapshot(get));
+  },
+
   setAutoplayNext: (autoplayNext) => {
     set({ autoplayNext });
     saveSettings(snapshot(get));
@@ -288,11 +339,43 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setNormalizeLoudness: (normalizeLoudness) => {
     set({ normalizeLoudness });
     saveSettings(snapshot(get));
+    applyEqGains();
+  },
+
+  setStudioMasterUpscaler: (studioMasterUpscaler: boolean) => {
+    set({ studioMasterUpscaler });
+    saveSettings(snapshot(get));
+    applyEqGains();
   },
 
   setCrossfadeSec: (sec) => {
     const crossfadeSec = Math.max(0, Math.min(6, Math.round(sec)));
     set({ crossfadeSec });
+    saveSettings(snapshot(get));
+  },
+
+  setShowMandala: (showMandala) => {
+    set({ showMandala });
+    saveSettings(snapshot(get));
+  },
+
+  setBeatReactiveColors: (beatReactiveColors) => {
+    set({ beatReactiveColors });
+    saveSettings(snapshot(get));
+  },
+
+  setMandalaIntensity: (mandalaIntensity) => {
+    set({ mandalaIntensity: Math.max(0.5, Math.min(2.0, mandalaIntensity)) });
+    saveSettings(snapshot(get));
+  },
+
+  setMandalaSpeed: (mandalaSpeed) => {
+    set({ mandalaSpeed: Math.max(0.2, Math.min(3.0, mandalaSpeed)) });
+    saveSettings(snapshot(get));
+  },
+
+  setMandalaColorMode: (mandalaColorMode) => {
+    set({ mandalaColorMode });
     saveSettings(snapshot(get));
   },
 

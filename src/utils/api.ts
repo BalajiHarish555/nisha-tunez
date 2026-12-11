@@ -1,3 +1,5 @@
+import { useAuthStore } from '../hooks/useAuthStore';
+
 // Relative by default: the backend serves the frontend, so same-origin
 // works locally AND in cloud. Override with VITE_API_URL when the API
 // lives elsewhere. (Local `vite dev` is proxied — see vite.config.ts.)
@@ -5,18 +7,14 @@ export const API_BASE_URL = `${import.meta.env.VITE_API_URL || ''}/api/v1`;
 
 export async function fetchFromAPI(endpoint: string, options: RequestInit = {}) {
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {}),
-      },
-    });
+    const response = await useAuthStore.getState().authFetch(endpoint, options);
     if (!response.ok) {
-      throw new Error(`API error ${response.status}: ${response.statusText}`);
+      const body = await response.json().catch(() => null);
+      const msg = body?.message || body?.error || `API error ${response.status}: ${response.statusText}`;
+      throw new Error(Array.isArray(msg) ? msg.join(', ') : msg);
     }
     return await response.json();
-  } catch (error) {
+  } catch (error: any) {
     console.error(`Error fetching ${endpoint}:`, error);
     throw error;
   }
@@ -63,6 +61,34 @@ export async function getYouTubeStreamDetails(
 
 export function getYouTubeStreamUrl(id: string): Promise<string | null> {
   return getYouTubeStreamDetails(id).then((d) => d?.streamUrl || null).catch(() => null);
+}
+
+/** Resolve a track to a Deezer HI-FI FLAC stream via the backend proxy. Returns null if unavailable. */
+export async function resolveDeezerFlac(
+  title: string,
+  artist: string,
+  region = 'PE',
+): Promise<{ streamUrl: string; qualityLabel: string; bitrate?: number; codec?: string; source?: string; mimeType?: string; isLossless: boolean } | null> {
+  try {
+    const params = new URLSearchParams({ title, artist, region });
+    const res = await fetch(`${API_BASE_URL}/deezer/resolve?${params.toString()}`, {
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok || !data?.streamUrl) return null;
+    return {
+      streamUrl: data.streamUrl,
+      qualityLabel: data.qualityLabel || 'FLAC Lossless',
+      bitrate: data.bitrate,
+      codec: data.codec || 'FLAC',
+      source: data.source,
+      mimeType: data.mimeType || 'audio/flac',
+      isLossless: true,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getTrendingTracks(
@@ -267,3 +293,38 @@ export async function getReelFeed(opts: {
     if (opts.signal) opts.signal.removeEventListener('abort', onOuterAbort);
   }
 }
+
+export const api = {
+  get: async (endpoint: string) => {
+    const token = localStorage.getItem('aura-access-token');
+    return fetchFromAPI(endpoint, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  post: async (endpoint: string, body?: any) => {
+    const token = localStorage.getItem('aura-access-token');
+    return fetchFromAPI(endpoint, {
+      method: 'POST',
+      body: body ? JSON.stringify(body) : undefined,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  delete: async (endpoint: string) => {
+    const token = localStorage.getItem('aura-access-token');
+    return fetchFromAPI(endpoint, {
+      method: 'DELETE',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  patch: async (endpoint: string, body?: any) => {
+    const token = localStorage.getItem('aura-access-token');
+    return fetchFromAPI(endpoint, {
+      method: 'PATCH',
+      body: body ? JSON.stringify(body) : undefined,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+};
+
+export default api;

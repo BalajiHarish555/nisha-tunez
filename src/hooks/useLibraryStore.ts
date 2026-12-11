@@ -24,7 +24,15 @@ const PLAYLISTS_KEY = 'aura-playlists';
 function readJSON<T>(key: string, fallback: T): T {
   try {
     const raw = typeof window !== 'undefined' ? localStorage.getItem(key) : null;
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (key === PLAYLISTS_KEY && Array.isArray(parsed)) {
+      return parsed.map((p: any) => ({
+        ...p,
+        tracks: Array.isArray(p.tracks) ? p.tracks : [],
+      })) as unknown as T;
+    }
+    return parsed as T;
   } catch {
     return fallback;
   }
@@ -85,7 +93,12 @@ async function resolveLikedSongs(ids: string[]): Promise<Song[]> {
 function applyMerged(merged: { liked: Song[]; playlists: LocalPlaylist[] }) {
   const lib = useLibraryStore.getState();
   const likedIds = (merged.liked || []).map((s: Song) => s.id).filter(Boolean);
-  const playlists = Array.isArray(merged.playlists) ? merged.playlists : [];
+  const playlists = Array.isArray(merged.playlists)
+    ? merged.playlists.map((p: any) => ({
+        ...p,
+        tracks: Array.isArray(p.tracks) ? p.tracks : [],
+      }))
+    : [];
   writeJSON(LIKES_KEY, likedIds);
   writeJSON(PLAYLISTS_KEY, playlists);
   lib.setLikedIds(likedIds);
@@ -342,7 +355,13 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   setLikedIds: (ids) => set({ likedIds: ids }),
-  setPlaylists: (playlists) => set({ playlists }),
+  setPlaylists: (playlists) =>
+    set({
+      playlists: (playlists || []).map((p: any) => ({
+        ...p,
+        tracks: Array.isArray(p.tracks) ? p.tracks : [],
+      })),
+    }),
   pullLibrary: () => pullLibrary(),
 
   isLiked: (id) => get().likedIds.includes(id),
@@ -371,8 +390,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   addToPlaylist: (playlistId, songs) => {
     const next = get().playlists.map((p) => {
       if (p.id !== playlistId) return p;
-      const existing = new Set(p.tracks.map((t) => t.id));
-      return { ...p, tracks: [...p.tracks, ...songs.filter((s) => !existing.has(s.id))] };
+      const tracks = Array.isArray(p.tracks) ? p.tracks : [];
+      const existing = new Set(tracks.map((t) => t.id));
+      return { ...p, tracks: [...tracks, ...songs.filter((s) => !existing.has(s.id))] };
     });
     writeJSON(PLAYLISTS_KEY, next);
     set({ playlists: next });
@@ -380,9 +400,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   removeFromPlaylist: (playlistId, trackId) => {
-    const next = get().playlists.map((p) =>
-      p.id === playlistId ? { ...p, tracks: p.tracks.filter((t) => t.id !== trackId) } : p,
-    );
+    const next = get().playlists.map((p) => {
+      if (p.id !== playlistId) return p;
+      const tracks = Array.isArray(p.tracks) ? p.tracks : [];
+      return { ...p, tracks: tracks.filter((t) => t.id !== trackId) };
+    });
     writeJSON(PLAYLISTS_KEY, next);
     set({ playlists: next });
     schedulePush();

@@ -15,16 +15,57 @@ import { formatArtist } from "./utils/format";
 import { ArtworkImage } from "./components/ui/ArtworkImage";
 import { Toaster } from "./components/ui/Toaster";
 import { useT } from "./i18n/useT";
+import { useRoomStore } from "./hooks/useRoomStore";
 
-// Route-based Code-Splitting for Optimal Bundle Size & Fast Load
-const Home = lazy(() => import("./pages/Home").then(m => ({ default: m.Home })));
-const SearchPage = lazy(() => import("./pages/Search").then(m => ({ default: m.SearchPage })));
-const LibraryPage = lazy(() => import("./pages/Library").then(m => ({ default: m.LibraryPage })));
-const SettingsPage = lazy(() => import("./pages/Settings").then(m => ({ default: m.SettingsPage })));
-const ProfilePage = lazy(() => import("./pages/Profile").then(m => ({ default: m.ProfilePage })));
-const PublicPage = lazy(() => import("./pages/Public").then(m => ({ default: m.PublicPage })));
-const ArtistPage = lazy(() => import("./pages/Artist").then(m => ({ default: m.ArtistPage })));
-const ReelsPage = lazy(() => import("./pages/Reels").then(m => ({ default: m.ReelsPage })));
+// Route-based Code-Splitting with auto-retry on network/Vite reload errors
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<any>,
+  name?: string
+) {
+  return lazy(async () => {
+    const key = `lazy_retry_${name || 'module'}`;
+    try {
+      const mod = await factory();
+      sessionStorage.removeItem(key);
+      const Component =
+        mod.default ||
+        (name ? mod[name] : undefined) ||
+        Object.values(mod).find((v: any) => typeof v === 'function' || (v && v.$typeof));
+      return { default: Component as T };
+    } catch (err: any) {
+      console.warn(`[LazyLoader] Dynamic import failed for ${name || 'module'}, attempting retry...`, err);
+      try {
+        await new Promise((r) => setTimeout(r, 400));
+        const retryMod = await factory();
+        sessionStorage.removeItem(key);
+        const Component =
+          retryMod.default ||
+          (name ? retryMod[name] : undefined) ||
+          Object.values(retryMod).find((v: any) => typeof v === 'function' || (v && v.$typeof));
+        return { default: Component as T };
+      } catch (retryErr) {
+        const alreadyRetried = sessionStorage.getItem(key);
+        if (!alreadyRetried) {
+          sessionStorage.setItem(key, 'true');
+          window.location.reload();
+          return new Promise(() => {});
+        }
+        throw retryErr;
+      }
+    }
+  });
+}
+
+const Home = lazyWithRetry(() => import("./pages/Home"), "Home");
+const SearchPage = lazyWithRetry(() => import("./pages/Search"), "SearchPage");
+const LibraryPage = lazyWithRetry(() => import("./pages/Library"), "LibraryPage");
+const SettingsPage = lazyWithRetry(() => import("./pages/Settings"), "SettingsPage");
+const ProfilePage = lazyWithRetry(() => import("./pages/Profile"), "ProfilePage");
+const PublicPage = lazyWithRetry(() => import("./pages/Public"), "PublicPage");
+const ArtistPage = lazyWithRetry(() => import("./pages/Artist"), "ArtistPage");
+const ReelsPage = lazyWithRetry(() => import("./pages/Reels"), "ReelsPage");
+const RoomsPage = lazyWithRetry(() => import("./pages/rooms/RoomsPage"), "RoomsPage");
+const RoomDetailPage = lazyWithRetry(() => import("./pages/rooms/RoomDetailPage"), "RoomDetailPage");
 
 const DiscoverPage = () => {
   const t = useT();
@@ -198,12 +239,15 @@ const PAGES: Record<string, React.ComponentType> = {
   settings: SettingsPage,
   public: PublicPage,
   artist: ArtistPage,
+  rooms: RoomsPage,
+  'rooms/:roomId': RoomDetailPage,
 };
 
 export default function App() {
   const t = useT();
   const activePage = useNavStore((s) => s.page);
   const setPage = useNavStore((s) => s.go);
+  const activeRoomId = useRoomStore((s) => s.activeRoomId);
   const [isPlayerExpanded, setIsPlayerExpanded] = useState(false);
   useKeyboardShortcuts(); // Space / arrow media keys — see hook for guards
   const accent = useSettingsStore((s) => s.accent);
@@ -211,6 +255,12 @@ export default function App() {
   const lyricSize = useSettingsStore((s) => s.lyricSize);
   const lang = useSettingsStore((s) => s.lang);
   const isOnboarded = useSettingsStore((s) => s.isOnboarded);
+
+  useEffect(() => {
+    if (activePage === 'rooms' && activeRoomId) {
+      useNavStore.setState((state) => ({ ...state, page: 'rooms' }));
+    }
+  }, [activeRoomId, activePage]);
 
   // Update notifier: the SPA never reloads itself (that would kill
   // playback), so when the backend reports a newer deploy than the one
@@ -298,7 +348,9 @@ export default function App() {
     d.lang = lang === "ta" ? "ta" : "en";
   }, [accent, glow, lyricSize, lang]);
 
-  const Page = PAGES[activePage] || Home;
+  const pageKey = activePage === 'rooms' && activeRoomId ? `rooms/${activeRoomId}` : activePage;
+  const Page = activePage === 'rooms' && activeRoomId ? RoomDetailPage : PAGES[activePage] || Home;
+  const pageProps = activePage === 'rooms' && activeRoomId ? { roomId: activeRoomId } : {};
 
   return (
     <div className="flex h-screen supports-[height:100dvh]:h-dvh w-full bg-base text-primary font-sans overflow-hidden relative">
@@ -309,7 +361,7 @@ export default function App() {
           No padding hack needed — the scroll area naturally ends above the
           stack on every screen size and safe-area inset. */}
       <div className="flex-1 flex flex-col relative overflow-hidden min-w-0">
-        <main className="flex-1 overflow-y-auto overscroll-contain">
+        <main className="flex-1 overflow-y-auto overscroll-contain pb-96 md:pb-80">
           <Suspense fallback={
             <div className="flex items-center justify-center h-full text-zinc-400">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -324,7 +376,7 @@ export default function App() {
                 transition={{ duration: 0.3 }}
                 className="min-h-full"
               >
-                <Page key={activePage} />
+                <Page key={pageKey} {...pageProps} />
               </motion.div>
             </AnimatePresence>
           </Suspense>

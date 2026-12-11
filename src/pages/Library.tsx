@@ -180,18 +180,16 @@ export const LibraryPage = ({
   const localRef = useRef<HTMLInputElement>(null);
 
   const { playSong, recentlyPlayed } = usePlayerStore();
-  const {
-    likedIds,
-    toggleLike,
-    playlists,
-    createPlaylist,
-    deletePlaylist,
-    removeFromPlaylist,
-    importM3U,
-    localFiles,
-    addLocalFiles,
-    clearLocalFiles,
-  } = useLibraryStore();
+  const likedIds = useLibraryStore((s) => s.likedIds);
+  const toggleLike = useLibraryStore((s) => s.toggleLike);
+  const playlists = useLibraryStore((s) => s.playlists);
+  const createPlaylist = useLibraryStore((s) => s.createPlaylist);
+  const deletePlaylist = useLibraryStore((s) => s.deletePlaylist);
+  const removeFromPlaylist = useLibraryStore((s) => s.removeFromPlaylist);
+  const importM3U = useLibraryStore((s) => s.importM3U);
+  const localFiles = useLibraryStore((s) => s.localFiles);
+  const addLocalFiles = useLibraryStore((s) => s.addLocalFiles);
+  const clearLocalFiles = useLibraryStore((s) => s.clearLocalFiles);
 
   useEffect(() => {
     let cancelled = false;
@@ -312,7 +310,14 @@ export const LibraryPage = ({
     );
   };
 
-  const openPlaylist = playlists.find((p) => p.id === openPlaylistId) || null;
+  const openPlaylist = useMemo(() => {
+    const found = playlists.find((p) => p.id === openPlaylistId);
+    if (!found) return null;
+    return {
+      ...found,
+      tracks: Array.isArray(found.tracks) ? found.tracks : [],
+    };
+  }, [playlists, openPlaylistId]);
 
   const saveSharedLinks = (next: Record<string, ShareLink>) => {
     setSharedLinks(next);
@@ -524,104 +529,111 @@ export const LibraryPage = ({
               )}
             </div>
           ) : openPlaylist ? (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <button
                 onClick={() => setOpenPlaylistId(null)}
-                className="flex items-center gap-2 text-sm text-secondary hover:text-primary transition-colors"
+                className="px-4 py-2 bg-surface/80 hover:bg-surface text-sm font-medium rounded-full transition border border-white/10"
               >
-                <ArrowLeft className="w-4 h-4" /> {t('library_all_playlists')}
+                ← {t('library_all_playlists')}
               </button>
-              <div className="flex items-center justify-between flex-wrap gap-3">
-                <div>
-                  <h2 className="text-2xl font-bold">{openPlaylist.name}</h2>
-                  <p className="text-sm text-secondary">
-                    {t('library_tracks_count', { n: openPlaylist.tracks.length, s: openPlaylist.tracks.length === 1 ? '' : 's' })}
+
+              <div className="flex flex-col md:flex-row items-start md:items-end gap-6 p-6 md:p-8 rounded-3xl bg-gradient-to-b from-primary/20 via-surface/80 to-base border border-white/10 shadow-2xl">
+                <div className="w-48 h-48 bg-surface rounded-2xl shadow-2xl overflow-hidden shrink-0 flex items-center justify-center border border-white/10">
+                  {openPlaylist.tracks[0]?.albumArt ? (
+                    <img src={openPlaylist.tracks[0].albumArt} alt={openPlaylist.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-5xl">🎵</span>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-secondary">Public Playlist</p>
+                  <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-primary">{openPlaylist.name}</h1>
+                  <p className="text-sm text-secondary flex items-center gap-2">
+                    <span>Nisha Tunez Official</span>
+                    <span>•</span>
+                    <span>{t('library_tracks_count', { n: openPlaylist.tracks.length, s: openPlaylist.tracks.length === 1 ? '' : 's' })}</span>
                   </p>
                 </div>
-                <div className="flex gap-2 flex-wrap">
-                  {openPlaylist.tracks.length > 0 && (
-                    <button
-                      onClick={() => playSong(openPlaylist.tracks[0], openPlaylist.tracks)}
-                      className="flex items-center gap-2 px-4 py-2 bg-primary text-black rounded-xl text-sm font-semibold hover:opacity-90"
-                    >
-                      <Play className="w-4 h-4 fill-current" /> {t('library_play_all')}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => handleSharePlaylist(openPlaylist)}
-                    className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-zinc-200 hover:bg-white/10 transition-all"
-                  >
-                    <Share2 className="w-4 h-4" />
-                    {sharedLinks[openPlaylist.id] ? t('library_copy_link') : t('library_share')}
-                  </button>
-                  {sharedLinks[openPlaylist.id] && (
-                    <>
-                      <button
-                        onClick={() => handleCopyEditLink(openPlaylist.id)}
-                        title={t('library_collab_hint')}
-                        className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-zinc-200 hover:bg-white/10 transition-all"
-                      >
-                        {t('library_copy_edit')}
-                      </button>
-                      <button
-                        onClick={() => handleUnsharePlaylist(openPlaylist.id)}
-                        className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-secondary hover:text-white transition-all"
-                      >
-                        {t('library_unshare')}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    onClick={() => {
-                      if (window.confirm(t('library_delete_confirm', { name: openPlaylist.name }))) {
-                        deletePlaylist(openPlaylist.id);
-                        setOpenPlaylistId(null);
-                      }
-                    }}
-                    className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-zinc-300 hover:bg-white/10"
-                  >
-                    <Trash2 className="w-4 h-4" /> {t('library_delete')}
-                  </button>
-                </div>
               </div>
+
+              <div className="flex items-center gap-4 flex-wrap pb-2">
+                {openPlaylist.tracks.length > 0 && (
+                  <button
+                    onClick={() => playSong(openPlaylist.tracks[0], openPlaylist.tracks)}
+                    className="w-14 h-14 rounded-full bg-primary text-black flex items-center justify-center hover:scale-105 transition-transform shadow-xl text-xl font-bold"
+                  >
+                    <Play className="w-6 h-6 fill-current ml-0.5" />
+                  </button>
+                )}
+                <button
+                  onClick={() => handleSharePlaylist(openPlaylist)}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-white/5 border border-white/10 rounded-full text-sm text-zinc-200 hover:bg-white/10 transition-all font-semibold"
+                >
+                  <Share2 className="w-4 h-4" />
+                  {sharedLinks[openPlaylist.id] ? t('library_copy_link') : t('library_share')}
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm(t('library_delete_confirm', { name: openPlaylist.name }))) {
+                      deletePlaylist(openPlaylist.id);
+                      setOpenPlaylistId(null);
+                    }
+                  }}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-white/5 border border-white/10 rounded-full text-sm text-zinc-300 hover:bg-white/10 font-semibold"
+                >
+                  <Trash2 className="w-4 h-4" /> {t('library_delete')}
+                </button>
+              </div>
+
               {openPlaylist.tracks.length === 0 ? (
                 <p className="text-sm text-secondary">
                   {t('library_playlist_empty')}
                 </p>
               ) : (
-                <div className="songs-table space-y-2">
-                  {openPlaylist.tracks.map((song) => (
-                    <div key={song.id} className="track-list-item group">
-                      <ArtworkImage
-                        src={song.albumArt}
-                        alt={song.title}
-                        className="w-12 h-12 rounded-lg flex-shrink-0"
-                        iconSize="w-5 h-5"
-                      />
-                      <h3 className="font-semibold text-sm truncate overflow-hidden min-w-0">
-                        {song.title}
-                      </h3>
-                      <button
-                        onClick={() => useNavStore.getState().openArtist(song.artist)}
-                        className="track-artist-col block max-w-full text-left text-xs text-secondary truncate overflow-hidden min-w-0 hover:text-primary hover:underline transition-colors"
-                      >
-                        {formatArtist(song.artist)}
-                      </button>
-                      <span className="track-duration-col" />
-                      <button
-                        onClick={() => removeFromPlaylist(openPlaylist.id, song.id)}
-                        aria-label={t('library_remove_track', { name: song.title })}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-500 hover:text-white hover:bg-white/10 transition-all justify-self-center"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => playSong(song, openPlaylist.tracks)}
-                        aria-label={`Play ${song.title}`}
-                        className="w-9 h-9 rounded-full bg-primary text-black flex items-center justify-center transition-all hover:scale-105 justify-self-center"
-                      >
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
-                      </button>
+                <div className="space-y-1">
+                  <div className="border-b border-border pb-2 grid grid-cols-12 text-xs font-semibold text-secondary px-4 uppercase tracking-wider">
+                    <div className="col-span-1">#</div>
+                    <div className="col-span-7">Title</div>
+                    <div className="col-span-3">Source</div>
+                    <div className="col-span-1 text-right">Actions</div>
+                  </div>
+                  {openPlaylist.tracks.map((song, sIdx) => (
+                    <div key={song.id} className="grid grid-cols-12 items-center px-4 py-3 hover:bg-white/5 rounded-xl transition group text-sm">
+                      <div className="col-span-1 text-secondary group-hover:text-primary font-mono">{sIdx + 1}</div>
+                      <div className="col-span-7 flex items-center gap-3 min-w-0">
+                        <ArtworkImage
+                          src={song.albumArt}
+                          alt={song.title}
+                          className="w-10 h-10 rounded-lg flex-shrink-0 object-cover"
+                          iconSize="w-4 h-4"
+                        />
+                        <div className="truncate min-w-0">
+                          <p className="font-semibold text-primary truncate">{song.title}</p>
+                          <button
+                            onClick={() => useNavStore.getState().openArtist(song.artist)}
+                            className="text-xs text-secondary truncate hover:underline block text-left"
+                          >
+                            {formatArtist(song.artist)}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="col-span-3 text-secondary text-xs truncate">{song.source || 'Local'}</div>
+                      <div className="col-span-1 flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => removeFromPlaylist(openPlaylist.id, song.id)}
+                          aria-label={t('library_remove_track', { name: song.title })}
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-secondary hover:text-white hover:bg-white/10 transition-all"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => playSong(song, openPlaylist.tracks)}
+                          aria-label={`Play ${song.title}`}
+                          className="w-9 h-9 rounded-full bg-primary text-black flex items-center justify-center transition-all hover:scale-105 shadow"
+                        >
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -629,15 +641,23 @@ export const LibraryPage = ({
             </div>
           ) : (
             <div className="main-grid">
-              <button className="grid-card featured text-left" onClick={() => setActiveTab('Songs')}>
-                <div className="card-icon"><Heart className="w-6 h-6" /></div>
+              <button 
+                className="grid-card featured text-left transition-all duration-300 hover:scale-[1.02]" 
+                style={{ background: 'linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(225, 29, 72, 0.08) 100%)', border: '1px solid rgba(244, 63, 94, 0.35)' }}
+                onClick={() => setActiveTab('Songs')}
+              >
+                <div className="card-icon text-rose-400"><Heart className="w-6 h-6 fill-rose-400/30" /></div>
                 <h3>{t('nav_liked')}</h3>
                 <p>
                   {t('library_tracks_count', { n: likedSongs.length, s: likedSongs.length === 1 ? '' : 's' })} · {t('library_liked_card_hint')}
                 </p>
               </button>
-              <button className="grid-card featured text-left" onClick={() => setShowDownloads(true)}>
-                <div className="card-icon"><Download className="w-6 h-6" /></div>
+              <button 
+                className="grid-card featured text-left transition-all duration-300 hover:scale-[1.02]" 
+                style={{ background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.28) 0%, rgba(37, 99, 235, 0.08) 100%)', border: '1px solid rgba(6, 182, 212, 0.35)' }}
+                onClick={() => setShowDownloads(true)}
+              >
+                <div className="card-icon text-cyan-400"><Download className="w-6 h-6" /></div>
                 <h3>{t('library_downloads')}</h3>
                 <p>{t('library_downloads_saved', { n: offlineTracks.length })}</p>
               </button>
