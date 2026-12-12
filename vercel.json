@@ -5,4 +5,3 @@
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
-// trigger deploy
