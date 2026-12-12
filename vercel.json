@@ -1,0 +1,5 @@
+{
+  "buildCommand": "cd yzh && npm install && npm run build",
+  "outputDirectory": "yzh/dist",
+  "installCommand": "npm install --prefix yzh"
+}
