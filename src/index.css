@@ -125,11 +125,19 @@ body {
 }
 
 /* Force solid pitch black across all surfaces, cards, and panels */
+body, html {
+  background-color: #000000 !important;
+}
+
 .bg-surface,
 .bg-elevated,
 .bg-base,
 .bg-zinc-950,
-.bg-zinc-900 {
+.bg-zinc-900,
+[class*="bg-surface"],
+[class*="bg-elevated"],
+[class*="bg-white\/5"],
+[class*="bg-white\/10"] {
   background-color: #000000 !important;
 }
 
