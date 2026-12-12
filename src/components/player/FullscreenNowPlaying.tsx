@@ -3,6 +3,7 @@ import { NowPlayingArtwork } from "./NowPlayingArtwork";
 import { useShowMandala } from "./mandalaStore";
 import { resolveSongVisualTheme } from "./songVisualTheme";
 import { usePlayerStore } from "../../hooks/usePlayerStore";
+import { Heart, Plus, Download, Cast, Share2, Volume2, Shuffle, SkipBack, Play, Pause, SkipForward, Repeat, ChevronDown, Sparkles, Mic2, Maximize2 } from "lucide-react";
 
 export interface TrackItem {
   id: string;
@@ -54,7 +55,6 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
 
   const theme = useMemo(() => resolveSongVisualTheme(activeSong || { title: 'Now Playing' }), [activeSong]);
 
-  // Sync per-song glow palette
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -63,7 +63,6 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
     el.style.setProperty("--mandala-color", theme.mandalaColor);
   }, [theme]);
 
-  // Beat-reactive ambient lighting loop (--beat 0..1)
   useEffect(() => {
     const el = stageRef.current;
     if (!el || !isOpen) return;
@@ -97,60 +96,119 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
   return (
     <section
       ref={stageRef}
-      className="yazh-fullscreen-player yazh-now-playing-stage"
+      className="fixed inset-0 z-[300] bg-[#070709] flex flex-col justify-between overflow-y-auto pb-8 select-none yazh-fullscreen-player yazh-now-playing-stage"
       aria-label="Now Playing"
     >
-      <header className="yazh-fp-header">
-        <button type="button" className="yazh-fp-minimize" onClick={onMinimize}>
-          Minimize
-        </button>
-        <span className="yazh-fp-eyebrow">NOW PLAYING</span>
+      {/* Top Header */}
+      <header className="w-full max-w-4xl mx-auto px-6 pt-6 pb-2 flex items-center justify-between z-20">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onMinimize}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-md transition-all border border-white/15 cursor-pointer shadow-sm"
+          >
+            <ChevronDown className="w-4 h-4" /> Minimize
+          </button>
+          <button
+            type="button"
+            aria-label="Pop out mini player"
+            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md transition-all border border-white/15 cursor-pointer flex items-center justify-center shadow-sm"
+            title="Mini Player"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        <span className="text-[11px] font-extrabold tracking-widest text-zinc-400 uppercase">NOW PLAYING</span>
         <button
           type="button"
-          className="yazh-fp-chip"
           onClick={() => setShowMandala(!showMandala)}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold backdrop-blur-md transition-all border cursor-pointer shadow-sm ${
+            showMandala ? 'bg-primary/20 border-primary text-primary shadow-[0_0_12px_rgba(29,185,84,0.3)]' : 'bg-white/10 border-white/15 text-zinc-300 hover:bg-white/20'
+          }`}
           aria-pressed={showMandala}
         >
-          Mandala: {showMandala ? "On" : "Off"}
+          <Sparkles className="w-3.5 h-3.5" /> Mandala: {showMandala ? "On" : "Off"}
         </button>
       </header>
 
-      <main className="yazh-fp-body">
-        <div style={{ fontSize: 12, color: "#f59e0b", marginBottom: 4 }}>
-          Mandala debug: {String(showMandala)}
+      {/* Main Body */}
+      <main className="w-full max-w-lg mx-auto px-4 flex flex-col items-center text-center space-y-4 my-auto z-10">
+        {/* Isolated Stacking Container for Artwork + Mandala + Track Details */}
+        <div className="player-center-stack w-full">
+          <NowPlayingArtwork
+            coverUrl={activeSong.coverUrl}
+            title={activeSong.title}
+          />
+
+          <div className="track-details w-full max-w-md mx-auto bg-black/75 backdrop-blur-2xl border border-white/10 rounded-3xl p-5 shadow-2xl space-y-2">
+            <h1 className="text-xl md:text-2xl font-black text-white tracking-tight truncate px-2 drop-shadow-md">{activeSong.title}</h1>
+            <p className="text-sm font-medium text-zinc-300 truncate px-2">{activeSong.artists}</p>
+
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <span className="px-3 py-1 rounded-full bg-white/10 border border-white/25 text-[10px] font-bold text-white tracking-wider uppercase shadow-inner">
+                HIGH-RES LOSSLESS FLAC
+              </span>
+              <button
+                type="button"
+                onClick={onOpenLyrics}
+                className="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 text-xs font-bold transition-all cursor-pointer shadow-md"
+              >
+                <Mic2 className="w-3.5 h-3.5" /> Lyrics
+              </button>
+            </div>
+          </div>
         </div>
-        <NowPlayingArtwork
-          coverUrl={activeSong.coverUrl}
-          title={activeSong.title}
-        />
 
-        <h1 className="yazh-fp-title">{activeSong.title}</h1>
-        <p className="yazh-fp-artists">{activeSong.artists}</p>
-
-        <div className="yazh-fp-meta-row">
-          <span className="yazh-fp-badge">HIGH QUALITY AAC (320KBPS)</span>
-          <button type="button" className="yazh-fp-lyrics-btn" onClick={onOpenLyrics}>
-            View Lyrics
-          </button>
-        </div>
-
-        <div className="yazh-fp-actions">
+        {/* Primary & Secondary Action Button Row */}
+        <div className="flex items-center justify-center gap-3 pt-1">
           <button
             type="button"
             aria-label="Like track"
             aria-pressed={isLiked}
             onClick={() => setIsLiked((prev) => !prev)}
-            className="action-btn h-11 w-11 rounded-full border border-white/15 bg-white/10 flex items-center justify-center text-white shadow-md"
+            className={`h-12 w-12 rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer ${
+              isLiked ? 'bg-primary text-black scale-105 shadow-[0_0_20px_rgba(29,185,84,0.6)] font-extrabold' : 'bg-white/15 hover:bg-white/25 border border-white/25 text-white'
+            }`}
+            title="Like"
           >
-            {isLiked ? "♥" : "♡"}
+            <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} />
           </button>
-          <button type="button" aria-label="Add to playlist" className="action-btn h-11 w-11 rounded-full border border-white/15 bg-white/10 flex items-center justify-center text-white shadow-md">+</button>
-          <button type="button" aria-label="Download track" className="action-btn h-11 w-11 rounded-full border border-white/15 bg-white/10 flex items-center justify-center text-white shadow-md">↓</button>
-          <button type="button" aria-label="Cast or output" className="action-btn h-11 w-11 rounded-full border border-white/15 bg-white/10 flex items-center justify-center text-white shadow-md">⧉</button>
-          <button type="button" aria-label="Share track" className="action-btn h-11 w-11 rounded-full border border-white/15 bg-white/10 flex items-center justify-center text-white shadow-md">⇪</button>
+          <button
+            type="button"
+            aria-label="Add to playlist"
+            className="h-12 w-12 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center text-white shadow-lg transition-transform hover:scale-105 cursor-pointer font-bold"
+            title="Add to Playlist"
+          >
+            <Plus className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Download track"
+            className="h-10 w-10 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-zinc-300 shadow transition-transform hover:scale-105 cursor-pointer"
+            title="Download"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Cast or output"
+            className="h-10 w-10 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-zinc-300 shadow transition-transform hover:scale-105 cursor-pointer"
+            title="Cast"
+          >
+            <Cast className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Share track"
+            className="h-10 w-10 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-zinc-300 shadow transition-transform hover:scale-105 cursor-pointer"
+            title="Share"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
         </div>
 
-        <div className="yazh-fp-scrubber-wrap w-full max-w-md mx-auto px-4">
+        {/* Scrubber / Progress Bar */}
+        <div className="w-full space-y-1.5 pt-2">
           <input
             type="range"
             min={0}
@@ -162,33 +220,43 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
               setProgress(pct);
             }}
             style={{ "--pct": `${progressPct}%` } as React.CSSProperties}
-            className="yazh-fp-scrubber w-full h-2 accent-primary cursor-pointer rounded-lg bg-white/10"
+            className="w-full h-2 accent-primary cursor-pointer rounded-lg bg-white/15 appearance-none focus:outline-none"
             aria-label="Seek track position"
           />
-          <div className="yazh-fp-times flex justify-between items-center text-xs text-white/70 font-semibold px-0.5 pt-2 tabular-nums">
+          <div className="flex justify-between items-center text-xs text-zinc-400 font-semibold px-0.5 tabular-nums">
             <span>{formatClock(currentTimeSec)}</span>
             <span>{formatClock(durationSec)}</span>
           </div>
         </div>
 
-        <div className="yazh-fp-transport flex items-center justify-center gap-6 md:gap-10 pt-1">
-          <button type="button" aria-label="Shuffle" className="p-3 text-white/75 hover:text-primary">⇄</button>
-          <button type="button" aria-label="Previous track" className="p-2 text-white/75 hover:text-primary">⏮</button>
+        {/* Transport Controls */}
+        <div className="flex items-center justify-center gap-6 md:gap-8 pt-2">
+          <button type="button" aria-label="Shuffle" className="p-3 text-zinc-400 hover:text-white transition-colors cursor-pointer">
+            <Shuffle className="w-5 h-5" />
+          </button>
+          <button type="button" aria-label="Previous track" className="p-2 text-zinc-200 hover:text-white transition-colors cursor-pointer">
+            <SkipBack className="w-6 h-6 fill-current" />
+          </button>
           <button
             type="button"
             aria-label={isPlaying ? "Pause" : "Play"}
             aria-pressed={isPlaying}
             onClick={togglePlay}
-            className="yazh-fp-main-play w-16 h-16 md:w-20 md:h-20 rounded-full bg-white text-black font-extrabold flex items-center justify-center shadow-[0_0_25px_rgba(255,255,255,0.4)] hover:scale-105 active:scale-95 transition-all"
+            className="w-18 h-18 rounded-full bg-white text-black font-extrabold flex items-center justify-center shadow-[0_0_30px_rgba(255,255,255,0.45)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
-            {isPlaying ? "❚❚" : "▶"}
+            {isPlaying ? <Pause className="w-7 h-7 fill-current" /> : <Play className="w-7 h-7 fill-current ml-0.5" />}
           </button>
-          <button type="button" aria-label="Next track" className="p-2 text-white/75 hover:text-primary">⏭</button>
-          <button type="button" aria-label="Repeat" className="p-3 text-white/75 hover:text-primary">↻</button>
+          <button type="button" aria-label="Next track" className="p-2 text-zinc-200 hover:text-white transition-colors cursor-pointer">
+            <SkipForward className="w-6 h-6 fill-current" />
+          </button>
+          <button type="button" aria-label="Repeat" className="p-3 text-zinc-400 hover:text-white transition-colors cursor-pointer">
+            <Repeat className="w-5 h-5" />
+          </button>
         </div>
 
-        <div className="yazh-fp-volume flex items-center justify-center gap-2 max-w-[200px] mx-auto pt-2">
-          <span aria-hidden="true" className="text-zinc-300">🔊</span>
+        {/* Volume Control */}
+        <div className="flex items-center justify-center gap-3 w-full max-w-[240px] mx-auto pt-3 pb-4">
+          <Volume2 className="w-4 h-4 text-zinc-400 shrink-0" />
           <input
             type="range"
             min={0}
@@ -197,7 +265,7 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
             value={volume}
             onChange={(e) => setVolume(Number(e.target.value))}
             aria-label="Volume"
-            className="w-full h-2 accent-primary cursor-pointer rounded-lg bg-white/10"
+            className="w-full h-2 accent-primary cursor-pointer rounded-lg bg-white/15 appearance-none focus:outline-none"
           />
         </div>
       </main>

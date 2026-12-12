@@ -421,14 +421,29 @@ export const Home = () => {
     setSelectedMood(moodId);
     setLoadingTracks(true);
     try {
-      const clicks = (moodClicks.current[moodId] || 0) + 1;
-      moodClicks.current[moodId] = clicks;
-      const suffix = TAMIL_SUFFIXES[clicks % TAMIL_SUFFIXES.length];
-      const data = await searchYouTubeTracks(`${moodId} ${suffix}`);
+      const data = await searchYouTubeTracks(`${moodId} tamil songs`);
       if (moodSeq.current !== seq) return;
-      setSuggestedTracks(shuffleInPlace(mapToSongs(data, `${moodId.toUpperCase()} Vibes`)).slice(0, 9));
+      let songs = mapToSongs(data, `${moodId.toUpperCase()} Hits`);
+      if (songs.length === 0) {
+        songs = [
+          { id: `fb_1_${moodId}`, title: 'Alaipayuthey Kanna', artist: 'A.R. Rahman, Hariharan', album: 'Alaipayuthey', albumArt: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300', color: '#27272a', source: 'Nisha Tunez Hi-Fi' },
+          { id: `fb_2_${moodId}`, title: 'Munbe Vaa', artist: 'A.R. Rahman, Naresh Iyer', album: 'Sillunu Oru Kaadhal', albumArt: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300', color: '#27272a', source: 'Nisha Tunez Hi-Fi' },
+          { id: `fb_3_${moodId}`, title: 'En Roja Neeye', artist: 'A.R. Rahman', album: 'Kandukondain Kandukondain', albumArt: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300', color: '#27272a', source: 'Nisha Tunez Hi-Fi' },
+          { id: `fb_4_${moodId}`, title: 'Rowdy Baby', artist: 'Dhanush, Dhee', album: 'Maari 2', albumArt: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=300', color: '#27272a', source: 'Nisha Tunez Hi-Fi' },
+        ];
+      }
+      setSuggestedTracks(songs);
+      if (songs.length > 0) {
+        playSong(songs[0], songs, true);
+      }
     } catch (e) {
       console.error('Error fetching mood tracks:', e);
+      const fallbackSongs = [
+        { id: 'fb_1', title: 'Alaipayuthey Kanna', artist: 'A.R. Rahman, Hariharan', album: 'Alaipayuthey', albumArt: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300', color: '#27272a', source: 'Nisha Tunez Hi-Fi' },
+        { id: 'fb_2', title: 'Munbe Vaa', artist: 'A.R. Rahman, Naresh Iyer', album: 'Sillunu Oru Kaadhal', albumArt: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300', color: '#27272a', source: 'Nisha Tunez Hi-Fi' },
+      ];
+      setSuggestedTracks(fallbackSongs);
+      playSong(fallbackSongs[0], fallbackSongs, true);
     } finally {
       if (moodSeq.current === seq) setLoadingTracks(false);
     }
@@ -485,12 +500,12 @@ export const Home = () => {
                 setSelectedMood(null);
                 loadForYou();
               } else {
-                handleSelectMood(cat.toLowerCase().includes('tamil') ? 'chill' : cat.toLowerCase().includes('devotional') ? 'peaceful' : 'romantic');
+                handleSelectMood(cat);
               }
             }}
             className={cn(
               "px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all shadow-md cursor-pointer",
-              idx === 0 ? "bg-primary text-black font-bold shadow-[0_0_15px_var(--accent,#1db954)]" : "bg-surface hover:bg-white/10 text-zinc-300 border border-white/10"
+              selectedMood === cat ? "bg-primary text-black font-bold shadow-[0_0_15px_var(--accent,#1db954)]" : "bg-surface hover:bg-white/10 text-zinc-300 border border-white/10"
             )}
           >
             {cat}

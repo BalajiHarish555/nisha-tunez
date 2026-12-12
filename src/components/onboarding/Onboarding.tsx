@@ -68,7 +68,7 @@ export const Onboarding: React.FC = () => {
             >
               <div className="relative inline-block">
                 <div className="absolute -inset-2 bg-gradient-to-r from-primary/50 to-purple-600/50 rounded-3xl blur-xl opacity-70 animate-pulse" />
-                <img src="/logo.png" alt="Nisha Tunez" className="relative w-24 h-24 rounded-3xl mx-auto object-cover shadow-2xl border border-white/20" />
+                <img src="/logo.png" alt="Nisha Tunez" className="relative w-24 h-24 rounded-3xl mx-auto object-contain bg-surface p-1.5 shadow-2xl border border-white/20" />
               </div>
               <div className="space-y-2">
                 <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-primary">Welcome to Nisha Tunez</h1>

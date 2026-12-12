@@ -21,7 +21,7 @@ export const NowPlayingArtwork: React.FC<NowPlayingArtworkProps> = ({
 
   return (
     <div
-      className="yazh-cover-stage"
+      className="cover-mandala-stage"
       style={
         {
           "--spin-dur": "24s",
@@ -32,16 +32,18 @@ export const NowPlayingArtwork: React.FC<NowPlayingArtworkProps> = ({
       data-mandala-hidden={String(!showMandala)}
     >
       {showMandala && (
-        <DynamicMoodMandala
-          track={activeSong}
-          isPlaying={isPlaying}
-          visible={true}
-        />
+        <div className="mandala-ring">
+          <DynamicMoodMandala
+            track={activeSong}
+            isPlaying={isPlaying}
+            visible={true}
+          />
+        </div>
       )}
       <img
         src={coverUrl}
         alt={title}
-        className="yazh-cover-img"
+        className="album-cover"
       />
     </div>
   );

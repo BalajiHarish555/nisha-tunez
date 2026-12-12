@@ -1268,13 +1268,59 @@ svg.animate-spin {
   overflow: visible; /* Keeps the rotating mandala visible around the cover */
 }
 
-.yazh-cover-stage {
+.player-center-stack {
   position: relative;
-  width: min(280px, 66vw);
-  aspect-ratio: 1 / 1;
-  display: grid;
-  place-items: center;
-  overflow: visible;
+  z-index: 1;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cover-mandala-stage {
+  position: relative;
+  width: min(260px, 64vw);
+  height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+.mandala-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 245px;
+  height: 245px;
+  transform: translate(-50%, -56%) rotate(var(--spin-deg, 0deg)) scale(calc(0.96 + var(--beat, 0) * 0.045));
+  z-index: 1;
+  pointer-events: none;
+  opacity: calc(0.58 + var(--beat, 0) * 0.34);
+  filter:
+    hue-rotate(var(--hue-shift, 0deg))
+    drop-shadow(0 0 calc(8px + var(--beat, 0) * 14px) rgba(245, 158, 11, 0.45));
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 92%);
+  will-change: transform, opacity, filter;
+}
+
+.album-cover {
+  position: relative;
+  z-index: 2;
+  width: 180px;
+  height: 180px;
+  border-radius: 20px;
+  object-fit: cover;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+
+.track-details {
+  position: relative;
+  z-index: 10;
+  margin-top: 22px;
+  text-align: center;
 }
 
 .yazh-cover-stage img.yazh-cover-img {
@@ -1290,8 +1336,8 @@ svg.animate-spin {
 .yazh-mandala-ring {
   position: absolute;
   z-index: 1;
-  width: 126%;
-  height: 126%;
+  width: 114%;
+  height: 114%;
   pointer-events: none;
   opacity: calc(0.58 + var(--beat, 0) * 0.34);
   filter:
@@ -1309,7 +1355,8 @@ svg.animate-spin {
   aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
-  overflow: visible;
+  overflow: hidden;
+  border-radius: 22px;
   margin: 0 auto;
 }
 

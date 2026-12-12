@@ -71,7 +71,7 @@ export const Sidebar = ({ activePage, setPage }: { activePage: string, setPage: 
                   <img
                     src="/logo.png"
                     alt="Nisha Tunez"
-                    className="w-8 h-8 rounded-lg object-cover shrink-0"
+                    className="w-8 h-8 rounded-lg object-contain bg-surface shrink-0"
                     onError={() => setLogoOk(false)}
                   />
                 ) : (
