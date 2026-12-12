@@ -115,13 +115,22 @@
 }
 
 body {
-  background-color: #000000;
+  background-color: #000000 !important;
   color: #F5F5F5;
   margin: 0;
   font-family: 'Inter', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+}
+
+/* Force solid pitch black across all surfaces, cards, and panels */
+.bg-surface,
+.bg-elevated,
+.bg-base,
+.bg-zinc-950,
+.bg-zinc-900 {
+  background-color: #000000 !important;
 }
 
 /* Custom scrollbar for a premium feel */
