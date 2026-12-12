@@ -8,8 +8,8 @@ export default {
     extend: {
       colors: {
         base: '#000000',
-        surface: '#0f0f11',
-        elevated: '#171A20',
+        surface: '#000000',
+        elevated: '#000000',
         primary: '#F5F5F5',
         secondary: '#9297A3',
         muted: '#5C6170',
