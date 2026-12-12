@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+html, body, #root {
+  min-height: 100vh;
+  background-color: #000000 !important;
+  color: #F5F5F5;
+}
+
 :root {
   color-scheme: dark;
 }
