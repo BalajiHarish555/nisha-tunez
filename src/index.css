@@ -120,7 +120,7 @@ html, body, #root {
   display: none;
 }
 
-body {
+body, html {
   background-color: #000000 !important;
   color: #F5F5F5;
   margin: 0;
@@ -128,23 +128,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-}
-
-/* Force solid pitch black across all surfaces, cards, and panels */
-body, html {
-  background-color: #000000 !important;
-}
-
-.bg-surface,
-.bg-elevated,
-.bg-base,
-.bg-zinc-950,
-.bg-zinc-900,
-[class*="bg-surface"],
-[class*="bg-elevated"],
-[class*="bg-white\/5"],
-[class*="bg-white\/10"] {
-  background-color: #000000 !important;
 }
 
 /* Custom scrollbar for a premium feel */
