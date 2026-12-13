@@ -15,9 +15,6 @@ interface MoodConfig {
   mood: MoodType;
   label: string;
   emoji: string;
-  start: string;
-  mid: string;
-  end: string;
   fill: string;
   durationSec: number;
 }
@@ -27,9 +24,6 @@ const MOOD_CONFIGS: Record<MoodType, MoodConfig> = {
     mood: "kuthu",
     label: "Kuthu / Dance",
     emoji: "🔥",
-    start: "#fca5a5",
-    mid: "#ef4444",
-    end: "#991b1b",
     fill: "rgba(239, 68, 68, 0.18)",
     durationSec: 16,
   },
@@ -37,9 +31,6 @@ const MOOD_CONFIGS: Record<MoodType, MoodConfig> = {
     mood: "romantic",
     label: "Romantic",
     emoji: "❤️",
-    start: "#fbcfe8",
-    mid: "#ec4899",
-    end: "#9d174d",
     fill: "rgba(236, 72, 153, 0.16)",
     durationSec: 28,
   },
@@ -47,9 +38,6 @@ const MOOD_CONFIGS: Record<MoodType, MoodConfig> = {
     mood: "devotional",
     label: "Devotional",
     emoji: "✨",
-    start: "#fef08a",
-    mid: "#f59e0b",
-    end: "#78350f",
     fill: "rgba(245, 158, 11, 0.18)",
     durationSec: 36,
   },
@@ -57,9 +45,6 @@ const MOOD_CONFIGS: Record<MoodType, MoodConfig> = {
     mood: "melody",
     label: "Melody",
     emoji: "🍃",
-    start: "#bae6fd",
-    mid: "#3b82f6",
-    end: "#1e3a8a",
     fill: "rgba(59, 130, 246, 0.16)",
     durationSec: 26,
   },
@@ -67,9 +52,6 @@ const MOOD_CONFIGS: Record<MoodType, MoodConfig> = {
     mood: "sad",
     label: "Emotional",
     emoji: "🌧️",
-    start: "#e2e8f0",
-    mid: "#6366f1",
-    end: "#312e81",
     fill: "rgba(99, 102, 241, 0.14)",
     durationSec: 40,
   },
@@ -79,18 +61,10 @@ export function detectSongMood(track?: TrackMoodInput): MoodType {
   const moodStr = Array.isArray(track?.mood) ? track.mood.join(" ") : (track?.mood ?? "");
   const text = `${moodStr} ${track?.genre ?? ""} ${track?.album ?? ""} ${track?.title ?? ""} ${track?.artist ?? ""}`.toLowerCase();
 
-  if (
-    /kuthu|aattam|dance|party|mass|manmatha|kodambakkam|pottu thakku|ayyo|podu|rowdy|fast|beat|remix/i.test(
-      text
-    )
-  ) {
+  if (/kuthu|aattam|dance|party|mass|manmatha|kodambakkam|pottu thakku|ayyo|podu|rowdy|fast|beat|remix/i.test(text)) {
     return "kuthu";
   }
-  if (
-    /bhakthi|devotional|kavacham|ganapathy|saranam|murugan|shiva|amman|temple|pampa|lord|god/i.test(
-      text
-    )
-  ) {
+  if (/bhakthi|devotional|kavacham|ganapathy|saranam|murugan|shiva|amman|temple|pampa|lord|god/i.test(text)) {
     return "devotional";
   }
   if (/romantic|love|kadhal|kaadhal|ennai|neethane|uyire|idhayam|melody|duet|poovellam|kan|irandil|kanaa/i.test(text)) {
@@ -101,6 +75,25 @@ export function detectSongMood(track?: TrackMoodInput): MoodType {
   }
   return "melody";
 }
+
+function hashSeed(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+const UNIQUE_PALETTES = [
+  { start: '#fde047', mid: '#f59e0b', end: '#b45309' }, // Golden Sun
+  { start: '#f472b6', mid: '#db2777', end: '#831843' }, // Neon Rose
+  { start: '#38bdf8', mid: '#2563eb', end: '#1e3a8a' }, // Sapphire Cyan
+  { start: '#34d399', mid: '#059669', end: '#064e3b' }, // Emerald Glow
+  { start: '#c084fc', mid: '#9333ea', end: '#581c87' }, // Amethyst Violet
+  { start: '#fb923c', mid: '#ea580c', end: '#7c2d12' }, // Amber Fire
+  { start: '#2dd4bf', mid: '#0d9488', end: '#134e4a' }, // Teal Serenade
+  { start: '#fb7185', mid: '#e11d48', end: '#881337' }, // Ruby Crimson
+];
 
 interface DynamicMoodMandalaProps {
   track?: TrackMoodInput;
@@ -116,14 +109,19 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
   const mood = useMemo(() => detectSongMood(track), [track]);
   const cfg = MOOD_CONFIGS[mood] || MOOD_CONFIGS.melody;
 
-  const startColor = track?.color || cfg.start;
-  const midColor = cfg.mid;
-  const endColor = cfg.end;
+  const songKey = track?.title || track?.album || track?.artist || 'song';
+  const seed = useMemo(() => hashSeed(songKey), [songKey]);
+  const palette = UNIQUE_PALETTES[seed % UNIQUE_PALETTES.length];
+
+  const startColor = track?.color || palette.start;
+  const midColor = palette.mid;
+  const endColor = palette.end;
+  const durationSec = Math.max(12, cfg.durationSec + ((seed % 12) - 6));
 
   if (!visible) return null;
 
-  const gradId = `yazh-mood-grad-${cfg.mood}`;
-  const glowId = `glow-${cfg.mood}`;
+  const gradId = `yazh-mood-grad-${seed}`;
+  const glowId = `glow-${seed}`;
   const rays32 = Array.from({ length: 32 }, (_, i) => i * 11.25);
   const rays24 = Array.from({ length: 24 }, (_, i) => i * 15);
   const dots64 = Array.from({ length: 64 }, (_, i) => i * 5.625);
@@ -134,7 +132,7 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
       className="yazh-mandala-backdrop relative"
       style={
         {
-          "--spin-dur": `${cfg.durationSec}s`,
+          "--spin-dur": `${durationSec}s`,
           "--spin-state": isPlaying ? "running" : "paused",
         } as React.CSSProperties
       }
@@ -142,7 +140,7 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
     >
       <div className="yazh-mandala-spin">
         <svg
-          key={`${cfg.mood}-${startColor}`}
+          key={`${songKey}-${seed}`}
           viewBox="0 0 500 500"
           width="100%"
           height="100%"
@@ -157,12 +155,12 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
             </linearGradient>
 
             <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={midColor} stopOpacity="0.45" />
+              <stop offset="0%" stopColor={midColor} stopOpacity="0.5" />
               <stop offset="100%" stopColor={endColor} stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Smooth Rotating Glowing Aura Background */}
+          {/* Glowing Aura Background */}
           <circle
             cx="250"
             cy="250"
@@ -186,7 +184,7 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
               r="1.8"
               fill={startColor}
               opacity="0.95"
-              transform={`rotate(${deg} 250 250)`}
+              transform={`rotate(${deg + (seed % 15)} 250 250)`}
             />
           ))}
 
@@ -199,11 +197,11 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
               r={idx % 3 === 0 ? 2.2 : 1.5}
               fill={startColor}
               opacity="0.75"
-              transform={`rotate(${deg * 1.5} 250 250)`}
+              transform={`rotate(${deg * 1.5 + (seed % 30)} 250 250)`}
             />
           ))}
 
-          {/* 1. KUTHU / DANCE: Radiant 32-Point Sunburst & Fiery Blades */}
+          {/* 1. KUTHU / DANCE: Radiant Sunburst */}
           {cfg.mood === "kuthu" &&
             rays32.map((deg) => (
               <g key={deg} transform={`rotate(${deg} 250 250)`}>
@@ -217,7 +215,7 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
               </g>
             ))}
 
-          {/* 2. ROMANTIC: Majestic 24-Petal Layered Lotus Bloom */}
+          {/* 2. ROMANTIC: Layered Lotus Bloom */}
           {cfg.mood === "romantic" &&
             rays24.map((deg) => (
               <g key={deg} transform={`rotate(${deg} 250 250)`}>
@@ -235,7 +233,7 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
               </g>
             ))}
 
-          {/* 3. DEVOTIONAL: Sacred Sri Yantra Star Lattice */}
+          {/* 3. DEVOTIONAL: Sacred Sri Yantra Lattice */}
           {cfg.mood === "devotional" &&
             rays24.map((deg) => (
               <g key={deg} transform={`rotate(${deg} 250 250)`}>
@@ -263,7 +261,7 @@ export const DynamicMoodMandala: React.FC<DynamicMoodMandalaProps> = ({
               </g>
             ))}
 
-          {/* 5. SAD: Moonlight Crescent Arcs & Weeping Crystals */}
+          {/* 5. SAD: Moonlight Crescent Arcs */}
           {cfg.mood === "sad" &&
             rays32.map((deg) => (
               <g key={deg} transform={`rotate(${deg} 250 250)`}>
