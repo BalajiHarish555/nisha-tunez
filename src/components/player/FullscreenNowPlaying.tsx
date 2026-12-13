@@ -133,29 +133,30 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
 
       {/* Main Body */}
       <main className="w-full max-w-lg mx-auto px-4 flex flex-col items-center text-center space-y-4 my-auto z-10">
-        {/* Isolated Stacking Container for Artwork + Mandala + Track Details */}
-        <div className="player-center-stack w-full">
+        {/* Artwork Stage (Mandala is strictly contained behind the cover inside this box) */}
+        <div className="w-full">
           <NowPlayingArtwork
             coverUrl={activeSong.coverUrl}
             title={activeSong.title}
           />
+        </div>
 
-          <div className="track-details w-full max-w-md mx-auto bg-black/75 backdrop-blur-2xl border border-white/10 rounded-3xl p-5 shadow-2xl space-y-2">
-            <h1 className="text-xl md:text-2xl font-black text-white tracking-tight truncate px-2 drop-shadow-md">{activeSong.title}</h1>
-            <p className="text-sm font-medium text-zinc-300 truncate px-2">{activeSong.artists}</p>
+        {/* Track Details Card (Completely separate block below artwork) */}
+        <div className="w-full max-w-md mx-auto bg-black/75 backdrop-blur-2xl border border-white/10 rounded-3xl p-5 shadow-2xl space-y-2">
+          <h1 className="text-xl md:text-2xl font-black text-white tracking-tight truncate px-2 drop-shadow-md">{activeSong.title}</h1>
+          <p className="text-sm font-medium text-zinc-300 truncate px-2">{activeSong.artists}</p>
 
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <span className="px-3 py-1 rounded-full bg-white/10 border border-white/25 text-[10px] font-bold text-white tracking-wider uppercase shadow-inner">
-                HIGH-RES LOSSLESS FLAC
-              </span>
-              <button
-                type="button"
-                onClick={onOpenLyrics}
-                className="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 text-xs font-bold transition-all cursor-pointer shadow-md"
-              >
-                <Mic2 className="w-3.5 h-3.5" /> Lyrics
-              </button>
-            </div>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <span className="px-3 py-1 rounded-full bg-white/10 border border-white/25 text-[10px] font-bold text-white tracking-wider uppercase shadow-inner">
+              HIGH-RES LOSSLESS FLAC
+            </span>
+            <button
+              type="button"
+              onClick={onOpenLyrics}
+              className="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 text-xs font-bold transition-all cursor-pointer shadow-md"
+            >
+              <Mic2 className="w-3.5 h-3.5" /> Lyrics
+            </button>
           </div>
         </div>
 
