@@ -40,9 +40,9 @@ export const Onboarding: React.FC = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[200] bg-base/95 backdrop-blur-2xl flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[200] bg-black flex items-center justify-center p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-xl bg-surface border border-border rounded-3xl p-6 md:p-10 shadow-2xl my-auto">
+      <div className="w-full max-w-xl bg-zinc-950 text-white border border-white/15 rounded-3xl p-6 md:p-10 shadow-2xl my-auto">
         {/* Progress dots */}
         <div className="flex items-center justify-center gap-2 mb-8">
           {[0, 1, 2, 3].map((i) => (
