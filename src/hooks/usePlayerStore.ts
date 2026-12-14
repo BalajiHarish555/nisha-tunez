@@ -188,9 +188,9 @@ export function applyEqGains() {
 
 function ensureGraph(el: HTMLAudioElement) {
   if (typeof window === 'undefined') return;
-  const { eqGains } = readDsp();
+  const { eqGains, studioMasterUpscaler } = readDsp();
   const hasCustomEq = eqGains.some((g) => g !== 0);
-  if (!hasCustomEq) return; // Native direct playback — zero Web Audio noise or distortion
+  if (!hasCustomEq && !studioMasterUpscaler) return; // Native direct playback when no enhancements needed
   try {
     if (!audioCtx) {
       const AC =
