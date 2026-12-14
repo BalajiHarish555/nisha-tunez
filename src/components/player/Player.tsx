@@ -210,9 +210,9 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
         />
       </div>
 
-      <div className="grid grid-cols-3 items-center gap-2 p-3 pt-4">
+      <div className="flex items-center justify-between px-4 py-3 gap-4">
         {/* Left: artwork + track info */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1 max-w-[32%]">
         {/* Circular artwork with progress ring */}
         <div className="relative w-12 h-12 flex-shrink-0" aria-hidden>
           <svg viewBox="0 0 48 48" className="absolute inset-0 w-full h-full -rotate-90">
@@ -283,7 +283,7 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
         </div>
 
         {/* Center: playback controls */}
-        <div className="flex items-center justify-center gap-1.5">
+        <div className="flex items-center justify-center gap-1.5 flex-shrink-0">
           <button
             onClick={(e) => { e.stopPropagation(); toggleShuffle(); }}
             title="Shuffle"
@@ -328,37 +328,38 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
             <Repeat className="w-4 h-4" />
             {repeat === 'one' && <span className="absolute text-[8px] font-bold">1</span>}
           </button>
-          </div>
-          {/* Right: controls */}
-          <div className="flex items-center justify-end gap-1 pr-6" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={(e) => { e.stopPropagation(); setShowMiniLyrics(true); }}
-              title={t('player_view_lyrics')}
-              aria-label={t('player_view_lyrics')}
-              className="p-1.5 rounded-full text-secondary hover:text-primary hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center"
-            >
-              <Music className="w-4 h-4 text-primary" />
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                const st = usePlayerStore.getState();
-                if (st.casting) st.stopCasting();
-                else st.startCasting();
-              }}
-              title={casting ? t('player_cast_stop') : t('player_cast')}
-              aria-label="Cast"
-              className={cn('p-1.5 rounded-full transition-all active:scale-95 flex items-center justify-center', casting ? 'text-primary bg-white/10' : 'text-secondary hover:text-primary hover:bg-white/10')}
-            >
-              <Cast className="w-4 h-4" />
-            </button>
-            <button
+        </div>
+
+        {/* Right: controls & volume slider */}
+        <div className="flex items-center justify-end gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={(e) => { e.stopPropagation(); setShowMiniLyrics(true); }}
+            title={t('player_view_lyrics')}
+            aria-label={t('player_view_lyrics')}
+            className="p-1.5 rounded-full text-secondary hover:text-primary hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center"
+          >
+            <Music className="w-4 h-4 text-primary" />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              const st = usePlayerStore.getState();
+              if (st.casting) st.stopCasting();
+              else st.startCasting();
+            }}
+            title={casting ? t('player_cast_stop') : t('player_cast')}
+            aria-label="Cast"
+            className={cn('p-1.5 rounded-full transition-all active:scale-95 flex items-center justify-center', casting ? 'text-primary bg-white/10' : 'text-secondary hover:text-primary hover:bg-white/10')}
+          >
+            <Cast className="w-4 h-4" />
+          </button>
+          <button
             onClick={(e) => { e.stopPropagation(); setVolume(volume > 0 ? 0 : 0.8); }}
             title="Volume"
             aria-label="Toggle mute"
-            className="hidden sm:flex p-1.5 rounded-full text-secondary hover:text-primary hover:bg-white/10 active:scale-95 transition-all items-center justify-center"
+            className="flex p-1.5 rounded-full text-secondary hover:text-primary hover:bg-white/10 active:scale-95 transition-all items-center justify-center"
           >
-            {volume > 0 ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            {volume > 0 ? <Volume2 className="w-4 h-4 text-secondary hover:text-primary" /> : <VolumeX className="w-4 h-4 text-primary" />}
           </button>
           <input
             type="range"
@@ -368,7 +369,7 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
             value={volume}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => setVolume(Number(e.target.value))}
-            className="hidden md:block w-24 h-1 accent-primary cursor-pointer ml-1"
+            className="w-20 md:w-24 h-1.5 accent-primary cursor-pointer rounded-lg bg-white/20"
             aria-label="Volume"
           />
         </div>
