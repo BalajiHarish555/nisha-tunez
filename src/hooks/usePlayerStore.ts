@@ -217,12 +217,12 @@ function ensureGraph(el: HTMLAudioElement) {
        compNode = audioCtx.createDynamicsCompressor();
        lowPassNode = audioCtx.createBiquadFilter();
        lowPassNode.type = 'lowpass';
-       lowPassNode.frequency.value = 12000;
-       lowPassNode.Q.value = 0.707; // Removes background digital hiss & codec noise
+       lowPassNode.frequency.value = 16000;
+       lowPassNode.Q.value = 0.707; // Pristine studio master high clarity
 
        analyserNode = audioCtx.createAnalyser();
        analyserNode.fftSize = 128;
-       analyserNode.smoothingTimeConstant = 0.8;
+       analyserNode.smoothingTimeConstant = 0.85;
 
        hpNode.connect(eqNodes[0]);
        for (let i = 0; i < eqNodes.length - 1; i++) {

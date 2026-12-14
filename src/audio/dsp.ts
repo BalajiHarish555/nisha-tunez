@@ -76,11 +76,11 @@ export interface CompressorSettings {
 
 /** Gentle leveling: tames peaks across sources without audible pumping. */
 export const COMPRESSOR_ON: CompressorSettings = {
-  threshold: -18,
-  knee: 24,
-  ratio: 4,
-  attack: 0.004,
-  release: 0.24,
+  threshold: -14,
+  knee: 30,
+  ratio: 3.5,
+  attack: 0.003,
+  release: 0.2,
 };
 
 /** Acoustically neutral — the node stays wired, just does nothing. */
