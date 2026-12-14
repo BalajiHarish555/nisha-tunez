@@ -988,7 +988,7 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
         </div>
 
         <div className="absolute left-1/2 -translate-x-1/2 text-center pointer-events-none">
-          <div className="text-xs font-bold text-primary/80 uppercase tracking-widest">{t('player_now_playing')}</div>
+          <div className="text-xs font-bold text-zinc-400 tracking-[0.25em] uppercase">{t('player_now_playing')}</div>
         </div>
 
         <div className="flex items-center gap-4 z-10 header-right-btn">
@@ -1058,11 +1058,12 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
         {/* Album Artwork with Rotating Mandala Frame & Slow-Breathing Ambient Glow */}
          <motion.div
            layoutId="album-art"
-           className="yazh-cover-stage relative group flex-shrink-0 flex items-center justify-center"
+           className="yazh-cover-stage relative group flex-shrink-0 flex items-center justify-center -translate-y-6 mb-4"
            style={
              {
                "--spin-dur": "24s",
                "--spin-state": isPlaying ? "running" : "paused",
+               overflow: 'visible',
              } as React.CSSProperties
            }
          >
@@ -1092,8 +1093,8 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Title & Clickable Artist Credits */}
         <div className="text-center space-y-2 w-full">
-          <div className="flex items-center justify-center gap-3 px-4">
-            <h1 className="text-xl md:text-3xl font-bold text-primary tracking-tight line-clamp-2 leading-snug break-words">
+          <div className="flex items-center justify-center gap-3 px-4 pt-2">
+            <h1 className="text-2xl md:text-3xl font-extrabold text-primary tracking-tight line-clamp-2 leading-tight break-words" title={currentSong.title}>
               {currentSong.title}
             </h1>
           </div>
@@ -1322,8 +1323,8 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
               <Shuffle className="w-5 h-5" />
             </button>
 
-            <button onClick={prevSong} title="Previous Track" aria-label="Previous Track" className="text-white/75 hover:text-primary hover:scale-110 transition-transform duration-200 p-2">
-              <SkipBack className="w-7 h-7 fill-current" />
+            <button onClick={prevSong} title="Previous Track" aria-label="Previous Track" className="text-white/95 hover:text-primary hover:scale-110 transition-transform duration-200 p-2">
+              <SkipBack className="w-8 h-8 md:w-9 md:h-9 fill-current" />
             </button>
 
             <WavyPlayButton
@@ -1334,8 +1335,8 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
               iconClass="w-8 h-8"
             />
 
-            <button onClick={nextSong} title="Next Track" aria-label="Next Track" className="text-white/75 hover:text-primary hover:scale-110 transition-transform duration-200 p-2">
-              <SkipForward className="w-7 h-7 fill-current" />
+            <button onClick={nextSong} title="Next Track" aria-label="Next Track" className="text-white/95 hover:text-primary hover:scale-110 transition-transform duration-200 p-2">
+              <SkipForward className="w-8 h-8 md:w-9 md:h-9 fill-current" />
             </button>
 
             <button
@@ -1351,7 +1352,7 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
             </button>
           </div>
 
-          <div className="relative flex items-center justify-center gap-2 max-w-[160px] mx-auto pt-1 px-3 py-1.5 bg-white/5 border border-white/10 rounded-full backdrop-blur-md group" style={{ margin: '12px auto 0' }}>
+          <div className="relative flex items-center justify-center gap-2 max-w-[180px] mx-auto pt-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-full backdrop-blur-md group" style={{ margin: '8px auto 0' }}>
             <span title="Mute / Unmute (M)" className="cursor-pointer flex items-center">
               <Volume2
                 className="w-4 h-4 text-zinc-300 flex-shrink-0 hover:text-primary transition-colors"

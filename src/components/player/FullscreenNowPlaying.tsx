@@ -3,7 +3,7 @@ import { NowPlayingArtwork } from "./NowPlayingArtwork";
 import { useShowMandala } from "./mandalaStore";
 import { resolveSongVisualTheme } from "./songVisualTheme";
 import { usePlayerStore } from "../../hooks/usePlayerStore";
-import { Heart, Plus, Download, Cast, Share2, Volume2, Shuffle, SkipBack, Play, Pause, SkipForward, Repeat, ChevronDown, Sparkles, Mic2, Maximize2 } from "lucide-react";
+import { Heart, Plus, Download, Cast, Share2, Volume2, VolumeX, Shuffle, SkipBack, Play, Pause, SkipForward, Repeat, ChevronDown, Sparkles, Mic2, Maximize2, Clock, ListMusic } from "lucide-react";
 
 export interface TrackItem {
   id: string;
@@ -99,8 +99,8 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
       className="fixed inset-0 z-[300] bg-[#070709] flex flex-col justify-between overflow-y-auto pb-8 select-none yazh-fullscreen-player yazh-now-playing-stage"
       aria-label="Now Playing"
     >
-      {/* Top Header */}
-      <header className="w-full max-w-4xl mx-auto px-6 pt-6 pb-2 flex items-center justify-between z-20">
+      {/* Top Header with perfectly even right-edge padding (pr-24) */}
+      <header className="w-full max-w-6xl mx-auto pl-12 pr-24 pt-8 pb-3 flex items-center justify-between z-20">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -118,50 +118,66 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
         </div>
-        <span className="text-[11px] font-extrabold tracking-widest text-zinc-400 uppercase">NOW PLAYING</span>
-        <button
-          type="button"
-          onClick={() => setShowMandala(!showMandala)}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold backdrop-blur-md transition-all border cursor-pointer shadow-sm ${
-            showMandala ? 'bg-primary/20 border-primary text-primary shadow-[0_0_12px_rgba(29,185,84,0.3)]' : 'bg-white/10 border-white/15 text-zinc-300 hover:bg-white/20'
-          }`}
-          aria-pressed={showMandala}
-        >
-          <Sparkles className="w-3.5 h-3.5" /> Mandala: {showMandala ? "On" : "Off"}
-        </button>
+
+        <span className="text-[11px] font-extrabold tracking-widest text-zinc-300 uppercase">NOW PLAYING</span>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md transition-all border border-white/15 cursor-pointer flex items-center justify-center shadow-sm"
+            title="Sleep Timer"
+          >
+            <Clock className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            className="relative p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md transition-all border border-white/15 cursor-pointer flex items-center justify-center shadow-sm"
+            title="Queue"
+          >
+            <ListMusic className="w-3.5 h-3.5" />
+            <span className="absolute -top-1 -right-1 bg-primary text-black text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow">11</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowMandala(!showMandala)}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold backdrop-blur-md transition-all border cursor-pointer shadow-sm ${
+              showMandala ? 'bg-primary/20 border-primary text-primary shadow-[0_0_12px_rgba(29,185,84,0.3)]' : 'bg-white/10 border-white/15 text-zinc-300 hover:bg-white/20'
+            }`}
+            aria-pressed={showMandala}
+          >
+            <Sparkles className="w-3.5 h-3.5" /> {showMandala ? "Mandala" : "Off"}
+          </button>
+        </div>
       </header>
 
       {/* Main Body */}
       <main className="w-full max-w-lg mx-auto px-4 flex flex-col items-center text-center space-y-4 my-auto z-10">
-        {/* Artwork Stage (Mandala is strictly contained behind the cover inside this box) */}
-        <div className="w-full">
+        {/* Artwork Stage */}
+        <div className="w-full relative z-0">
           <NowPlayingArtwork
             coverUrl={activeSong.coverUrl}
             title={activeSong.title}
           />
         </div>
 
-        {/* Track Details Card (Completely separate block below artwork) */}
-        <div className="w-full max-w-md mx-auto bg-black/75 backdrop-blur-2xl border border-white/10 rounded-3xl p-5 shadow-2xl space-y-2">
+        {/* Track Details Card */}
+        <div className="w-full max-w-md mx-auto relative z-[2] mt-6 bg-black/85 backdrop-blur-2xl border border-white/10 rounded-3xl p-5 shadow-2xl space-y-2">
           <h1 className="text-xl md:text-2xl font-black text-white tracking-tight truncate px-2 drop-shadow-md">{activeSong.title}</h1>
-          <p className="text-sm font-medium text-zinc-300 truncate px-2">{activeSong.artists}</p>
+          <p className="text-sm font-semibold text-white/95 truncate px-2">{activeSong.artists}</p>
 
-          <div className="flex items-center justify-center gap-3 pt-2">
-            <span className="px-3 py-1 rounded-full bg-white/10 border border-white/25 text-[10px] font-bold text-white tracking-wider uppercase shadow-inner">
-              HIGH-RES LOSSLESS FLAC
-            </span>
+          <div className="flex items-center justify-center pt-1.5">
             <button
               type="button"
               onClick={onOpenLyrics}
-              className="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 text-xs font-bold transition-all cursor-pointer shadow-md"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 text-xs font-bold transition-all cursor-pointer shadow-md"
             >
-              <Mic2 className="w-3.5 h-3.5" /> Lyrics
+              <Mic2 className="w-3.5 h-3.5" /> View Lyrics
             </button>
           </div>
         </div>
 
         {/* Primary & Secondary Action Button Row */}
-        <div className="flex items-center justify-center gap-3 pt-1">
+        <div className="flex items-center justify-center gap-3 pt-2">
           <button
             type="button"
             aria-label="Like track"
@@ -245,7 +261,7 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
             onClick={togglePlay}
             className="w-18 h-18 rounded-full bg-white text-black font-extrabold flex items-center justify-center shadow-[0_0_30px_rgba(255,255,255,0.45)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
-            {isPlaying ? <Pause className="w-7 h-7 fill-current" /> : <Play className="w-7 h-7 fill-current ml-0.5" />}
+            {isPlaying ? <Pause className="w-8 h-8 fill-current" /> : <Play className="w-8 h-8 fill-current ml-1" />}
           </button>
           <button type="button" aria-label="Next track" className="p-2 text-zinc-200 hover:text-white transition-colors cursor-pointer">
             <SkipForward className="w-6 h-6 fill-current" />
@@ -255,9 +271,16 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
           </button>
         </div>
 
-        {/* Volume Control */}
-        <div className="flex items-center justify-center gap-3 w-full max-w-[240px] mx-auto pt-3 pb-4">
-          <Volume2 className="w-4 h-4 text-zinc-400 shrink-0" />
+        {/* Volume Control anchored with width exactly matching transport span */}
+        <div className="flex items-center justify-center gap-3 w-full max-w-sm mx-auto px-2 pt-3 pb-4">
+          <button
+            type="button"
+            onClick={() => setVolume(volume > 0 ? 0 : 0.7)}
+            className="text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
+            title={volume === 0 ? "Unmute" : "Mute"}
+          >
+            {volume === 0 ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4 text-zinc-300" />}
+          </button>
           <input
             type="range"
             min={0}
@@ -268,6 +291,7 @@ export const FullscreenNowPlaying: React.FC<FullscreenNowPlayingProps> = ({
             aria-label="Volume"
             className="w-full h-2 accent-primary cursor-pointer rounded-lg bg-white/15 appearance-none focus:outline-none"
           />
+          <Volume2 className="w-4 h-4 text-zinc-400 shrink-0" />
         </div>
       </main>
     </section>

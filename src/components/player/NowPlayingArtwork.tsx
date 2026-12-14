@@ -21,7 +21,7 @@ export const NowPlayingArtwork: React.FC<NowPlayingArtworkProps> = ({
 
   return (
     <div
-      className="relative w-[230px] h-[230px] mx-auto flex items-center justify-center overflow-hidden rounded-3xl"
+      className="relative w-[240px] h-[240px] mx-auto flex items-center justify-center overflow-hidden rounded-3xl shadow-2xl bg-black/40 border border-white/10"
       style={
         {
           "--spin-dur": "24s",
@@ -32,18 +32,21 @@ export const NowPlayingArtwork: React.FC<NowPlayingArtworkProps> = ({
       data-mandala-hidden={String(!showMandala)}
     >
       {showMandala && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none scale-125 opacity-75">
-          <DynamicMoodMandala
-            track={activeSong}
-            isPlaying={isPlaying}
-            visible={true}
-          />
-        </div>
+        <>
+          <div className="absolute inset-0 bg-gradient-to-radial from-primary/25 via-transparent to-transparent animate-pulse opacity-90 pointer-events-none" />
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none scale-135 opacity-90">
+            <DynamicMoodMandala
+              track={activeSong}
+              isPlaying={isPlaying}
+              visible={true}
+            />
+          </div>
+        </>
       )}
       <img
         src={coverUrl}
         alt={title}
-        className="relative z-10 w-[176px] h-[176px] rounded-2xl object-cover shadow-[0_20px_50px_rgba(0,0,0,0.85)] border border-white/10"
+        className="relative z-10 w-[176px] h-[176px] rounded-2xl object-cover shadow-[0_22px_54px_rgba(0,0,0,0.9)] border border-white/15"
       />
     </div>
   );

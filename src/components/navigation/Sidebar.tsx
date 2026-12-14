@@ -79,7 +79,7 @@ export const Sidebar = ({ activePage, setPage }: { activePage: string, setPage: 
                     <div className="w-4 h-4 bg-black rounded-full animate-pulse" />
                   </div>
                 )}
-                <span className="sidebar-brand-name text-xl font-bold tracking-tight truncate">Nisha Tunez</span>
+                <span className="sidebar-brand-name text-xl font-bold tracking-tight shrink-0 whitespace-nowrap text-white relative z-50">Nisha Tunez</span>
               </div>
             )}
             <button

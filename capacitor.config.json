@@ -1,6 +1,6 @@
 {
-  "appId": "com.yazhisai.music",
-  "appName": "Yazh Isai",
+  "appId": "com.nishatunez.music",
+  "appName": "Nisha Tunez",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

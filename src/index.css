@@ -1502,13 +1502,13 @@ svg.animate-spin {
 
 .yazh-cover-stage {
   position: relative;
-  width: min(270px, 58vw);
+  width: min(210px, 46vw);
   aspect-ratio: 1 / 1;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   overflow: visible;
-  margin: 8px auto;
+  margin: 4px auto;
 }
 
 .yazh-mandala-backdrop {
@@ -1598,9 +1598,40 @@ svg.animate-spin {
   z-index: 2;
   width: 100%;
   height: 100%;
-  border-radius: 22px;
   object-fit: cover;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78);
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #1db954;
+  box-shadow: 0 0 10px rgba(29, 185, 84, 0.8);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.35);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #1db954;
+  border: none;
+  box-shadow: 0 0 10px rgba(29, 185, 84, 0.8);
 }
 
 [data-mandala-hidden="true"] .yazh-centered-mandala-svg,

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, RotateCcw, Play, Pause, ChevronDown } from 'lucide-react';
+import { Clock, RotateCcw, ChevronDown } from 'lucide-react';
 import { usePlayerStore } from '../../hooks/usePlayerStore';
 import { useSettingsStore } from '../../hooks/useSettingsStore';
 import { useT } from '../../i18n/useT';
@@ -69,20 +69,24 @@ export function parseLRC(synced: string): KaraokeLine[] | null {
 
 const KaraokeActiveLine: React.FC<{ line: KaraokeLine; now: number }> = ({ line, now }) => {
   const baseClass =
-    'lyric-line text-xl md:text-2xl font-bold tracking-wide whitespace-pre-wrap transition-all px-4';
-  const litStyle = { lineHeight: 1.75, color: '#ffffff', textShadow: '0 0 10px rgba(255,255,255,0.35)' };
+    'lyric-line text-2xl md:text-3xl font-black tracking-wider whitespace-pre-wrap transition-all';
+  const litStyle = {
+    lineHeight: 1.8,
+    color: '#ffffff',
+    textShadow: '0 0 35px rgba(29,185,84,0.8), 0 0 15px rgba(255,255,255,0.7)',
+  };
 
   if (line.words.length > 1) {
     return (
-      <p className={baseClass} style={{ lineHeight: 1.75 }}>
+      <p className={baseClass} style={{ lineHeight: 1.8 }}>
         {line.words.map((w, i) => (
           <span
             key={`${w.time}-${i}`}
             className="transition-colors duration-200"
             style={
               now >= w.time
-                ? { color: '#ffffff', textShadow: '0 0 10px rgba(255,255,255,0.35)' }
-                : { color: 'rgba(161,161,170,0.85)' }
+                ? { color: '#ffffff', textShadow: '0 0 25px rgba(29,185,84,0.8), 0 0 10px rgba(255,255,255,0.7)' }
+                : { color: 'rgba(161,161,170,0.65)' }
             }
           >
             {w.text}
@@ -173,36 +177,36 @@ export const KaraokeLyrics: React.FC<{ lines: KaraokeLine[]; storageKey: string 
 
   return (
     <div className="h-full flex flex-col min-h-0 relative">
-      {/* Top Header with Sync Toggle */}
-      <div className="flex-shrink-0 pb-2 flex items-center justify-between px-2">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-60" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+      {/* Top Header with Synced Status Indicator */}
+      <div className="flex-shrink-0 pb-3 flex items-center justify-between px-4 bg-black/50 backdrop-blur-xl py-2.5 rounded-2xl border border-white/10 shadow-md">
+        <div className="flex items-center gap-2.5">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary shadow-[0_0_10px_rgba(29,185,84,0.9)]" />
           </span>
-          <span className="text-[11px] font-bold tracking-[0.2em] text-zinc-400">
+          <span className="text-[11px] font-extrabold tracking-[0.2em] text-white uppercase">
             {wordSync ? t('lyrics_synced_word') : t('lyrics_synced_line')}
           </span>
         </div>
 
         <button
           onClick={() => setShowSync(!showSync)}
-          className={`p-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs relative ${
-            showSync || offset !== 0 ? 'bg-emerald-500/25 border-emerald-500/50 text-emerald-300' : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
+          className={`px-3.5 py-1.5 rounded-full border transition-all flex items-center gap-1.5 text-xs relative cursor-pointer ${
+            showSync || offset !== 0 ? 'bg-primary/25 border-primary/50 text-primary font-bold' : 'bg-white/10 border-white/15 text-zinc-300 hover:bg-white/20'
           }`}
           title="Timing Sync Offset"
         >
           <Clock className="w-3.5 h-3.5" />
           {offset !== 0 && <span className="font-mono text-[10px]">{offset > 0 ? `+${offset.toFixed(1)}` : offset.toFixed(1)}s</span>}
           {offset !== 0 && !showSync && (
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full animate-pulse shadow-md" />
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-primary rounded-full animate-pulse shadow-md" />
           )}
         </button>
       </div>
 
       {/* Collapsible Sync Bar */}
       {showSync && (
-        <div className="flex-shrink-0 mb-3 p-3 bg-zinc-900/90 backdrop-blur-md rounded-xl border border-white/10 flex items-center justify-center gap-3 animate-fadeIn">
+        <div className="flex-shrink-0 my-3 p-3 bg-zinc-900/90 backdrop-blur-md rounded-xl border border-white/10 flex items-center justify-center gap-3 animate-fadeIn">
           <span className="text-xs text-zinc-400">Sync Offset:</span>
           <div className="flex items-center gap-1 text-xs">
             <button
@@ -233,19 +237,22 @@ export const KaraokeLyrics: React.FC<{ lines: KaraokeLine[]; storageKey: string 
         </div>
       )}
 
-      {/* Lyrics Scroll Container */}
+      {/* Lyrics Scroll Container with Spotlight & Fade Masks */}
       <div
         ref={containerRef}
         onWheel={handleUserInteraction}
         onTouchStart={handleUserInteraction}
-        className="lyrics-modal-content lyrics-scroll-container flex-1 overflow-y-auto space-y-6 px-4 py-8 mt-1 min-h-0 relative select-none [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-white/25 [&::-webkit-scrollbar-thumb]:rounded-full transition-colors"
+        className="lyrics-modal-content lyrics-scroll-container flex-1 overflow-y-auto space-y-8 px-4 py-12 mt-2 min-h-0 relative select-none [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-white/25 [&::-webkit-scrollbar-thumb]:rounded-full transition-colors"
+        style={{
+          maskImage: 'linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)',
+        }}
       >
         {lines.map((line, i) => {
           const isActive = i === activeIndex;
           const distance = Math.abs(i - activeIndex);
-          // Progressive opacity & blur for inactive lines
-          const opacity = distance === 0 ? 1 : distance === 1 ? 0.65 : distance === 2 ? 0.45 : 0.25;
-          const blurVal = distance === 0 ? 0 : distance === 1 ? 0.2 : distance === 0 ? 0 : 0.5;
+          const opacity = distance === 0 ? 1 : distance === 1 ? 0.60 : distance === 2 ? 0.35 : 0.15;
+          const blurVal = distance === 0 ? 0 : distance === 1 ? 0.3 : 0.8;
 
           return (
             <div
@@ -257,19 +264,23 @@ export const KaraokeLyrics: React.FC<{ lines: KaraokeLine[]; storageKey: string 
                 setProgress(line.time);
                 setIsManualScrolling(false);
               }}
-              className="text-center transition-all duration-300 cursor-pointer group py-1.5 px-2"
+              className="text-center transition-all duration-300 cursor-pointer group py-2.5 px-2"
               style={{
                 opacity,
                 filter: blurVal ? `blur(${blurVal}px)` : 'none',
-                transform: isActive ? 'scale(1.02)' : 'scale(1)',
+                transform: isActive ? 'scale(1.03)' : 'scale(1)',
               }}
             >
               {isActive ? (
-                <div className="lyric-line lyrics-line active group-hover:brightness-125 transition-all">
-                  <KaraokeActiveLine line={line} now={now} />
+                <div className="lyric-line lyrics-line active group-hover:brightness-125 transition-all inline-flex items-center justify-center gap-3 py-1">
+                  <span className="w-2 h-8 bg-primary rounded-full shadow-[0_0_16px_var(--accent,#1db954)] shrink-0 animate-pulse" />
+                  <div className="text-center">
+                    <KaraokeActiveLine line={line} now={now} />
+                  </div>
+                  <span className="w-2 h-8 bg-primary rounded-full shadow-[0_0_16px_var(--accent,#1db954)] shrink-0 animate-pulse" />
                 </div>
               ) : (
-                <p className="lyric-line lyrics-line font-medium tracking-wide whitespace-pre-wrap text-lg md:text-xl text-zinc-300 group-hover:text-white transition-colors leading-[1.75]">
+                <p className="lyric-line lyrics-line font-medium tracking-wide whitespace-pre-wrap text-lg md:text-xl text-zinc-300 group-hover:text-white transition-colors leading-[1.8]">
                   {line.text}
                 </p>
               )}
@@ -281,10 +292,10 @@ export const KaraokeLyrics: React.FC<{ lines: KaraokeLine[]; storageKey: string 
 
       {/* Resume Sync Floating Pill */}
       {isManualScrolling && (
-        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-20">
+        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20">
           <button
             onClick={resumeSync}
-            className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-black font-semibold text-xs rounded-full shadow-2xl flex items-center gap-2 backdrop-blur-md transition-transform hover:scale-105"
+            className="px-5 py-2.5 bg-primary text-black font-extrabold text-xs rounded-full shadow-[0_0_20px_rgba(29,185,84,0.5)] flex items-center gap-2 backdrop-blur-md transition-transform hover:scale-105 cursor-pointer"
           >
             <span>Resume Auto-Scroll</span>
             <ChevronDown className="w-3.5 h-3.5" />
