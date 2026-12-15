@@ -601,7 +601,14 @@ export const SearchPage = () => {
               transition={{ duration: 0.15 }}
               className="mb-8"
             >
-              <div className="relative bg-surface/90 backdrop-blur-lg rounded-3xl p-6 pr-8 border border-border shadow-xl">
+              <div className="relative bg-surface/90 backdrop-blur-lg rounded-3xl p-6 pr-8 border border-border shadow-xl overflow-hidden">
+                {/* Subtle warm glow behind Top Result */}
+                <div
+                  className="absolute -right-20 -bottom-20 w-72 h-72 rounded-full pointer-events-none opacity-25 blur-3xl"
+                  style={{
+                    background: 'radial-gradient(circle, rgba(245, 158, 11, 0.4) 0%, rgba(99, 102, 241, 0.2) 60%, transparent 80%)',
+                  }}
+                />
                 <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
                   <ArtworkImage
                     src={filteredResults[0].albumArt}
@@ -677,7 +684,13 @@ export const SearchPage = () => {
                         className="w-12 h-12 rounded-xl shrink-0"
                         iconSize="w-5 h-5"
                       />
-                      <div className="overflow-hidden space-y-0.5 min-w-0 flex-1 pr-2">
+                      <div
+                        className="overflow-hidden space-y-0.5 min-w-0 flex-1 pr-3"
+                        style={{
+                          maskImage: 'linear-gradient(to right, #000 85%, transparent 100%)',
+                          WebkitMaskImage: 'linear-gradient(to right, #000 85%, transparent 100%)',
+                        }}
+                      >
                         <h3 className="font-bold text-primary truncate text-sm">{song.title}</h3>
                         <button
                           onClick={() => useNavStore.getState().openArtist(song.artist)}

@@ -369,7 +369,7 @@ export const MiniPlayer = ({ onExpand }: { onExpand: () => void }) => {
             value={volume}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => setVolume(Number(e.target.value))}
-            className="w-20 md:w-24 h-1.5 accent-primary cursor-pointer rounded-lg bg-white/20"
+            className="block flex-shrink-0 w-16 md:w-24 h-1.5 accent-primary cursor-pointer rounded-lg bg-white/25 ml-1.5"
             aria-label="Volume"
           />
         </div>
