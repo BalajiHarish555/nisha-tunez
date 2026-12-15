@@ -372,7 +372,14 @@ export const SearchPage = () => {
   });
 
   return (
-    <div className="px-4 py-6 md:px-8 md:py-10 max-w-7xl mx-auto space-y-8">
+    <div className="px-4 py-6 md:px-8 md:py-10 max-w-7xl mx-auto space-y-8 relative overflow-hidden">
+      {/* Atmospheric Radial Wash */}
+      <div
+        className="absolute top-0 left-1/4 w-[70vw] max-w-4xl h-80 pointer-events-none z-0 opacity-30 blur-[130px]"
+        style={{
+          background: 'radial-gradient(ellipse at center, rgba(59, 130, 246, 0.18) 0%, rgba(147, 51, 234, 0.12) 50%, transparent 80%)',
+        }}
+      />
       <header className="space-y-1">
         <h1 className="text-2xl md:text-4xl font-bold tracking-tight">{t('search_title')}</h1>
         <p className="text-secondary text-base">{t('search_subtitle')}</p>
@@ -670,7 +677,7 @@ export const SearchPage = () => {
                         className="w-12 h-12 rounded-xl shrink-0"
                         iconSize="w-5 h-5"
                       />
-                      <div className="overflow-hidden space-y-0.5 min-w-0 flex-1">
+                      <div className="overflow-hidden space-y-0.5 min-w-0 flex-1 pr-2">
                         <h3 className="font-bold text-primary truncate text-sm">{song.title}</h3>
                         <button
                           onClick={() => useNavStore.getState().openArtist(song.artist)}
