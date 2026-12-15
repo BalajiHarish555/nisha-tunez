@@ -992,7 +992,7 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
           <div className="text-xs font-bold text-zinc-400 tracking-[0.25em] uppercase">{t('player_now_playing')}</div>
         </div>
 
-        <div className="flex items-center gap-4 z-10 header-right-btn">
+        <div className="flex items-center gap-4 z-10 header-right-btn pr-6 md:pr-12">
           <div className="relative">
             <button
               onClick={() => setShowSleepMenu((v) => !v)}
@@ -1353,7 +1353,7 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
             </button>
           </div>
 
-          <div className="relative flex items-center justify-center gap-2 max-w-[180px] mx-auto pt-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-full backdrop-blur-md group" style={{ margin: '8px auto 0' }}>
+          <div className="relative flex items-center justify-center gap-3 w-full max-w-xs mx-auto pt-1 px-4 py-2 bg-white/5 border border-white/10 rounded-full backdrop-blur-md group" style={{ margin: '10px auto 0' }}>
             <span title="Mute / Unmute (M)" className="cursor-pointer flex items-center">
               <Volume2
                 className="w-4 h-4 text-zinc-300 flex-shrink-0 hover:text-primary transition-colors"
@@ -1369,7 +1369,7 @@ export const FullPlayer = ({ onClose }: { onClose: () => void }) => {
               onChange={(e) => setVolume(parseFloat(e.target.value))}
               aria-label={t('player_volume')}
               style={{ '--volume-percent': `${volume * 100}%` } as any}
-              className="miniplayer-volume-slider cursor-pointer hidden md:block flex-shrink-0 w-28 md:w-32"
+              className="miniplayer-volume-slider cursor-pointer block flex-1 w-full h-1.5 accent-primary rounded-lg bg-white/20"
             />
           </div>
         </div>
