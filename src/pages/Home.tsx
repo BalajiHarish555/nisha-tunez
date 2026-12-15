@@ -135,8 +135,8 @@ function ArtCard({
     <button
       onClick={() => (isCurrent ? togglePlay() : playSong(song, queue, true))}
       className={cn(
-        "flex-shrink-0 text-left group p-3 rounded-2xl transition-all",
-        isCurrent ? "bg-white/10 border border-white/35 shadow-[0_0_12px_rgba(255,180,0,0.15)]" : "hover:bg-white/5 border border-transparent"
+        "flex-shrink-0 text-left group p-3 rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl border border-white/[0.08] bg-surface/40 hover:bg-surface/80",
+        isCurrent ? "bg-white/10 border border-white/35 shadow-[0_0_15px_rgba(255,180,0,0.2)]" : ""
       )}
       style={{ width: size, minWidth: size }}
     >
@@ -465,7 +465,14 @@ export const Home = () => {
   const formattedName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
 
   return (
-    <div className="min-h-screen pb-[64rem]" style={{ backgroundColor: E.bg, color: E.title }}>
+    <div className="min-h-screen pb-[64rem] relative overflow-hidden" style={{ backgroundColor: E.bg, color: E.title }}>
+      {/* Ambient Cinema Theatre Glow */}
+      <div
+        className="absolute top-0 left-1/2 -translate-x-1/2 w-[90vw] max-w-5xl h-96 pointer-events-none z-0 opacity-40 blur-[120px]"
+        style={{
+          background: 'radial-gradient(ellipse at center, rgba(245, 158, 11, 0.2) 0%, rgba(99, 102, 241, 0.15) 50%, transparent 80%)',
+        }}
+      />
 
       {/* ── Header ── */}
       <div className="flex items-center justify-between px-4 pt-6 pb-2">

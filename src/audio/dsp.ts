@@ -27,6 +27,7 @@ const flat = (): number[] => new Array(EQ_BAND_COUNT).fill(0);
 
 export const EQ_PRESETS: EqPreset[] = [
   { id: 'flat', gains: flat() },
+  { id: 'studio_master', gains: [2, 3, 2, 1, 0, 1, 2, 3, 3, 2] },
   { id: 'bass', gains: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0] },
   { id: 'vocal', gains: [-1, 0, 1, 2, 4, 4, 3, 2, 1, 0] },
   { id: 'bright', gains: [-2, -1, 0, 0, 1, 1, 2, 3, 4, 5] },

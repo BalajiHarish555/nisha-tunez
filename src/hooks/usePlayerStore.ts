@@ -172,12 +172,15 @@ export function getAudioAnalyser(): AnalyserNode | null {
 }
 
 export function applyEqGains() {
-  const { eqGains, normalizeLoudness } = readDsp();
+  const { eqGains, normalizeLoudness, studioMasterUpscaler } = readDsp();
+  const activeGains = studioMasterUpscaler && eqGains.every((g) => g === 0)
+    ? [2, 3, 2, 1, 0, 1, 2, 3, 3, 2]
+    : eqGains;
   eqNodes.forEach((node, i) => {
-    if (node) node.gain.value = eqGains[i] ?? 0;
+    if (node) node.gain.value = activeGains[i] ?? 0;
   });
   if (compNode) {
-    const c = normalizeLoudness ? COMPRESSOR_ON : COMPRESSOR_OFF;
+    const c = (normalizeLoudness || studioMasterUpscaler) ? COMPRESSOR_ON : COMPRESSOR_OFF;
     compNode.threshold.value = c.threshold;
     compNode.knee.value = c.knee;
     compNode.ratio.value = c.ratio;
@@ -188,9 +191,6 @@ export function applyEqGains() {
 
 function ensureGraph(el: HTMLAudioElement) {
   if (typeof window === 'undefined') return;
-  const { eqGains, studioMasterUpscaler } = readDsp();
-  const hasCustomEq = eqGains.some((g) => g !== 0);
-  if (!hasCustomEq && !studioMasterUpscaler) return; // Native direct playback when no enhancements needed
   try {
     if (!audioCtx) {
       const AC =
